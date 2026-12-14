@@ -6,11 +6,18 @@
  */
 package dev.msfjarvis.android.template.expense.entry
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.msfjarvis.android.template.R
+import dev.msfjarvis.android.template.categories.CategoryPickerRoute
 import dev.msfjarvis.android.template.documents.ui.DocumentAttachmentStrings
 import dev.msfjarvis.android.template.documents.ui.DocumentAttachments
 import dev.msfjarvis.android.template.documents.ui.rememberDocumentUploadStateHolder
@@ -32,27 +39,67 @@ fun ExpenseEntryRoute(
   val uploads = rememberDocumentUploadStateHolder(instanceUrl)
   val uploadState = uploads.state.collectAsStateWithLifecycle().value
   val created = state.created
-  LaunchedEffect(created) {
-    if (created != null) {
+  LaunchedEffect(created, state.defaultSplitSaveError) {
+    if (created != null && !state.defaultSplitSaveError) {
       onCreated(created)
       viewModel.consumeCreated()
     }
+  }
+  if (created != null && state.defaultSplitSaveError) {
+    AlertDialog(
+      onDismissRequest = {},
+      title = { Text(stringResource(R.string.expense_save)) },
+      text = { Text(stringResource(R.string.split_save_error)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            onCreated(created)
+            viewModel.consumeCreated()
+          }
+        ) {
+          Text(stringResource(R.string.common_ok))
+        }
+      },
+    )
   }
   ExpenseFormScreen(
     draft = state.draft,
     expenseDate = state.expenseDate,
     isReimbursement = state.isReimbursement,
     strings = strings,
+    saveAsDefault = state.saveAsDefault,
+    showSaveAsDefault = true,
+    onSaveAsDefaultChange = viewModel::updateSaveAsDefault,
     onDraftChange = viewModel::updateDraft,
     onExpenseDateChange = viewModel::updateDate,
     onReimbursementChange = viewModel::updateReimbursement,
-    onSubmit = { if (!uploadState.isUploading) viewModel.submit(uploadState.documents) },
+    onSubmit = {
+      val latest = uploads.state.value
+      if (!latest.isUploading) viewModel.submit(latest.documents)
+    },
     onCancel = onCancel,
     isSubmitting = state.isSubmitting || uploadState.isUploading,
     hasSaveError = state.errorMessage != null,
+    additionalContent = {
+      CategoryPickerRoute(
+        instanceUrl = instanceUrl,
+        selected = state.categoryId,
+        onSelected = viewModel::updateCategory,
+      )
+      OutlinedTextField(
+        value = state.notes,
+        onValueChange = viewModel::updateNotes,
+        label = { Text(stringResource(R.string.expense_notes)) },
+        modifier = Modifier.fillMaxWidth(),
+      )
+    },
     receiptContent = {
       DocumentAttachments(
         holder = uploads,
+        enabled = !state.isSubmitting,
+        canModify = {
+          !viewModel.state.value.isSubmitting && viewModel.state.value.created == null
+        },
         strings =
           DocumentAttachmentStrings(
             addPhoto = stringResource(R.string.document_add),

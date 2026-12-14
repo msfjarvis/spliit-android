@@ -142,12 +142,14 @@ internal constructor(
 fun DocumentAttachments(
   holder: DocumentUploadStateHolder,
   strings: DocumentAttachmentStrings,
+  enabled: Boolean = true,
+  canModify: () -> Boolean = { true },
   modifier: Modifier = Modifier,
 ) {
   val state by holder.state.collectAsStateWithLifecycle()
   val picker =
     rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-      if (uri != null) holder.attach(uri.toString())
+      if (uri != null && enabled && canModify()) holder.attach(uri.toString())
     }
 
   Column(
@@ -155,9 +157,10 @@ fun DocumentAttachments(
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Button(
-      enabled = !state.unsupported,
+      enabled = enabled && !state.unsupported,
       onClick = {
-        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        if (canModify())
+          picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
       },
     ) {
       Text(strings.addPhoto, maxLines = 1)
@@ -181,7 +184,7 @@ fun DocumentAttachments(
           Text("${document.width} × ${document.height}")
           Text(document.url, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
-        TextButton(onClick = { holder.remove(document.id) }) {
+        TextButton(onClick = { if (canModify()) holder.remove(document.id) }, enabled = enabled) {
           Text(strings.remove, maxLines = 1)
         }
       }

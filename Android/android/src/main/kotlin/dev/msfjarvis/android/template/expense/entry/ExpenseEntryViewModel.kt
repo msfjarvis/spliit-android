@@ -8,7 +8,9 @@ package dev.msfjarvis.android.template.expense.entry
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.spliit.domain.ExpenseShareRow
 import app.spliit.domain.SplitMode
+import app.spliit.domain.defaultsplit.DefaultSplit
 import app.spliit.domain.expense.ExpenseFormDraft
 import app.spliit.domain.expense.ParticipantShareDraft
 import dev.msfjarvis.android.template.detail.GroupParticipant
@@ -34,11 +36,15 @@ data class CreatedExpenseResult(val groupId: String, val expenseId: String)
 data class ExpenseEntryUiState(
   val draft: ExpenseFormDraft,
   val expenseDate: LocalDate = LocalDate.now(),
+  val notes: String = "",
+  val categoryId: Int = 0,
   val isReimbursement: Boolean = false,
   val isSubmitting: Boolean = false,
   val showValidation: Boolean = false,
   val errorMessage: String? = null,
   val created: CreatedExpenseResult? = null,
+  val saveAsDefault: Boolean = false,
+  val defaultSplitSaveError: Boolean = false,
 )
 
 /** Coordinates the domain draft, participant data and create mutation for the expense form. */
@@ -51,19 +57,27 @@ class ExpenseEntryViewModel(
   private val actorId: String? = null,
   private val api: ExpenseEntryApi = HttpsExpenseEntryApi(),
   private val idGenerator: () -> String = NanoExpenseId::generate,
+  defaultSplit: DefaultSplit? = null,
+  private val onSaveDefaultSplit: (suspend (DefaultSplit) -> Unit)? = null,
+  /**
+   * Answers whether an ambiguous create actually reached the server. Nil keeps the historical
+   * behaviour of always minting a new ID for the retry.
+   */
+  private val submittedExpenseExists: (suspend (expenseId: String) -> Boolean)? = null,
 ) : ViewModel() {
   private val mutableState =
     MutableStateFlow(
       ExpenseEntryUiState(
         draft =
           ExpenseFormDraft(
-            paidById =
-              participants.firstOrNull { it.id == actorId }?.id ?: participants.firstOrNull()?.id,
-            participants =
-              participants.map { ParticipantShareDraft(it.id, it.name, isIncluded = true) },
-            minorUnitDigits = ExpenseFormDraft.currencyDigits(groupCurrencyCode),
-            groupCurrencyCode = groupCurrencyCode,
-          )
+              paidById =
+                participants.firstOrNull { it.id == actorId }?.id ?: participants.firstOrNull()?.id,
+              participants =
+                participants.map { ParticipantShareDraft(it.id, it.name, isIncluded = true) },
+              minorUnitDigits = ExpenseFormDraft.currencyDigits(groupCurrencyCode),
+              groupCurrencyCode = groupCurrencyCode,
+            )
+            .applyDefaultSplit(defaultSplit, participants.map(GroupParticipant::id))
       )
     )
   val state = mutableState.asStateFlow()
@@ -82,7 +96,14 @@ class ExpenseEntryViewModel(
           draft =
             current.draft.copy(
               title = scan.title ?: current.draft.title,
-              amountText = scan.total?.let(format::format) ?: current.draft.amountText,
+              amountText =
+                if (!current.draft.conversionRequired)
+                  scan.total?.let(format::format) ?: current.draft.amountText
+                else current.draft.amountText,
+              originalAmountText =
+                if (current.draft.conversionRequired)
+                  scan.total?.let(format::format) ?: current.draft.originalAmountText
+                else current.draft.originalAmountText,
             ),
           expenseDate = scan.date ?: current.expenseDate,
         )
@@ -103,6 +124,24 @@ class ExpenseEntryViewModel(
     }
   }
 
+  fun updateCategory(value: Int) {
+    mutableState.update {
+      if (it.isSubmitting || it.created != null) it else it.copy(categoryId = value)
+    }
+  }
+
+  fun updateNotes(value: String) {
+    mutableState.update {
+      if (it.isSubmitting || it.created != null) it else it.copy(notes = value, errorMessage = null)
+    }
+  }
+
+  fun updateSaveAsDefault(value: Boolean) {
+    mutableState.update {
+      if (it.isSubmitting || it.created != null) it else it.copy(saveAsDefault = value)
+    }
+  }
+
   fun updateReimbursement(value: Boolean) {
     mutableState.update {
       if (it.isSubmitting || it.created != null) it
@@ -116,7 +155,12 @@ class ExpenseEntryViewModel(
     mutableState.update { it.copy(showValidation = true, errorMessage = null) }
     if (!current.draft.isValid) return
     val values = runCatching {
-      current.toExpenseFormValues().copy(documents = documents)
+      current
+        .toExpenseFormValues()
+        .copy(
+          documents = documents,
+          saveDefaultSplittingOptions = current.saveAsDefault,
+        )
     }
       .getOrNull()
     if (values == null) {
@@ -133,20 +177,57 @@ class ExpenseEntryViewModel(
           withContext(Dispatchers.IO) {
             api.create(instanceUrl, groupId, values, actorId, submittedId)
           }
-        mutableState.update { it.copy(created = CreatedExpenseResult(groupId, createdExpenseId)) }
+        recordSuccess(createdExpenseId, values)
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (error: Exception) {
-        // The request may have reached the server even when its response did not. A retry must
-        // never reuse the potentially committed primary key.
-        expenseIds.advanceAfterFailure()
-        mutableState.update {
-          it.copy(errorMessage = error.message ?: "Could not save the expense.")
+        // The request may have reached the server even when its response did not. Ask before
+        // writing again: a second create under a fresh ID is a second expense.
+        val recovery =
+          withContext(Dispatchers.IO) {
+            recoverAmbiguousCreate(submittedExpenseExists, submittedId)
+          }
+        when (recovery) {
+          CreateRecovery.Committed -> recordSuccess(submittedId, values)
+          CreateRecovery.Uncertain ->
+            mutableState.update {
+              it.copy(
+                errorMessage =
+                  "The expense may or may not have been saved. Reopen the group to check before trying again."
+              )
+            }
+          CreateRecovery.RetryWithFreshId -> {
+            expenseIds.advanceAfterFailure()
+            mutableState.update {
+              it.copy(errorMessage = error.message ?: "Could not save the expense.")
+            }
+          }
         }
       } finally {
         mutableState.update { it.copy(isSubmitting = false) }
       }
     }
+  }
+
+  private suspend fun recordSuccess(expenseId: String, values: ExpenseFormValues) {
+    val current = mutableState.value
+    if (current.saveAsDefault) {
+      val split =
+        DefaultSplit.remembering(
+          current.draft.splitMode,
+          values.paidFor.map { ExpenseShareRow(it.participant, it.shares) },
+          current.draft.participants.map(ParticipantShareDraft::id),
+        )
+      try {
+        requireNotNull(onSaveDefaultSplit)(split)
+      } catch (cancelled: CancellationException) {
+        mutableState.update { it.copy(created = CreatedExpenseResult(groupId, expenseId)) }
+        throw cancelled
+      } catch (_: Exception) {
+        mutableState.update { it.copy(defaultSplitSaveError = true) }
+      }
+    }
+    mutableState.update { it.copy(created = CreatedExpenseResult(groupId, expenseId)) }
   }
 
   fun consumeCreated() {
@@ -169,17 +250,39 @@ internal fun ExpenseEntryUiState.toExpenseFormValues(): ExpenseFormValues {
         .withZone(ZoneOffset.UTC)
         .format(expenseDate.atStartOfDay().toInstant(ZoneOffset.UTC)),
     amount = amount,
-    category = 0,
+    category = categoryId,
     paidBy = requireNotNull(draft.paidById),
     paidFor = paidFor,
     splitMode = draft.splitMode.toTransport(),
     saveDefaultSplittingOptions = false,
     isReimbursement = isReimbursement,
     documents = emptyList<ExpenseDocument>(),
+    notes = notes.trim().ifEmpty { null },
     recurrenceRule = ExpenseRecurrenceRule.NONE,
     originalAmount = draft.originalAmountMinorUnits,
     originalCurrency = draft.originalCurrencyCode?.takeIf { draft.conversionRequired },
     conversionRate = draft.conversionRate?.toPlainString()?.takeIf { draft.conversionRequired },
+  )
+}
+
+private fun ExpenseFormDraft.applyDefaultSplit(
+  saved: DefaultSplit?,
+  participantIds: Collection<String>,
+): ExpenseFormDraft {
+  val valid = saved?.validatedFor(participantIds) ?: return this
+  val remembered = valid.shares ?: return copy(splitMode = valid.splitMode)
+  return copy(
+    splitMode = valid.splitMode,
+    participants =
+      participants.map { participant ->
+        val value = remembered[participant.id]
+        participant.copy(
+          isIncluded = value != null,
+          valueText =
+            value?.let { java.math.BigDecimal.valueOf(it, 2).toPlainString() }
+              ?: participant.valueText,
+        )
+      },
   )
 }
 
@@ -190,6 +293,35 @@ private fun SplitMode.toTransport(): ExpenseSplitMode =
     SplitMode.BY_PERCENTAGE -> ExpenseSplitMode.BY_PERCENTAGE
     SplitMode.BY_AMOUNT -> ExpenseSplitMode.BY_AMOUNT
   }
+
+internal sealed interface CreateRecovery {
+  /** The server did write the expense; the response was what got lost. */
+  data object Committed : CreateRecovery
+
+  /** The server is certain not to have the expense, so retrying under a new ID is safe. */
+  data object RetryWithFreshId : CreateRecovery
+
+  /** The probe could not answer. Retrying blind is what would write the expense twice. */
+  data object Uncertain : CreateRecovery
+}
+
+/**
+ * Decides what a failed create means. Without a probe this keeps the original behaviour, because an
+ * old instance may still have written the expense; with one, the answer decides.
+ */
+internal suspend fun recoverAmbiguousCreate(
+  submittedExpenseExists: (suspend (String) -> Boolean)?,
+  submittedId: String,
+): CreateRecovery {
+  val probe = submittedExpenseExists ?: return CreateRecovery.RetryWithFreshId
+  return try {
+    if (probe(submittedId)) CreateRecovery.Committed else CreateRecovery.RetryWithFreshId
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (_: Exception) {
+    CreateRecovery.Uncertain
+  }
+}
 
 /** Keeps a potentially committed ID out of every retry after an ambiguous failed request. */
 internal class ExpenseAttemptIds(private val generateId: () -> String) {

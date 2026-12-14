@@ -94,6 +94,32 @@ class ExpenseEntryViewModelTest {
   }
 
   @Test
+  fun `an ambiguous create that reached the server is not written twice`() =
+    kotlinx.coroutines.runBlocking {
+      assertEquals(
+        CreateRecovery.Committed,
+        recoverAmbiguousCreate({ id -> id == "submitted" }, "submitted"),
+      )
+      assertEquals(
+        CreateRecovery.RetryWithFreshId,
+        recoverAmbiguousCreate({ false }, "submitted"),
+      )
+    }
+
+  @Test
+  fun `an unanswerable probe is uncertain rather than a blind retry`() =
+    kotlinx.coroutines.runBlocking {
+      assertEquals(
+        CreateRecovery.Uncertain,
+        recoverAmbiguousCreate({ throw java.io.IOException("offline") }, "submitted"),
+      )
+      assertEquals(
+        CreateRecovery.RetryWithFreshId,
+        recoverAmbiguousCreate(null, "submitted"),
+      )
+    }
+
+  @Test
   fun `a failed ambiguous create advances to a fresh ID before retry`() {
     val generated = ArrayDeque(listOf("first-expense-id", "retry-expense-id"))
     val ids = ExpenseAttemptIds { generated.removeFirst() }
