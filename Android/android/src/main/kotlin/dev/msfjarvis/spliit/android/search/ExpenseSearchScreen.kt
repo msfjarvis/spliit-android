@@ -63,33 +63,32 @@ fun ExpenseSearchScreen(
   onExpenseClick: (ExpenseListItem) -> Unit,
   modifier: Modifier = Modifier,
   strings: ExpenseSearchStrings,
+  showSearchBar: Boolean = true,
 ) {
   val textFieldState = rememberTextFieldState(initialText = state.query)
   val searchBarState = rememberSearchBarState()
-  LaunchedEffect(textFieldState) {
-    snapshotFlow { textFieldState.text.toString() }.collect(onQueryChanged)
-  }
-  LaunchedEffect(state.query) {
-    if (textFieldState.text.toString() != state.query) {
-      textFieldState.edit { replace(0, length, state.query) }
+  LaunchedEffect(showSearchBar, textFieldState) {
+    if (showSearchBar) {
+      snapshotFlow { textFieldState.text.toString() }.collect(onQueryChanged)
     }
   }
-
   Column(modifier.fillMaxSize()) {
-    SearchBar(
-      state = searchBarState,
-      inputField = {
-        SearchBarDefaults.InputField(
-          textFieldState = textFieldState,
-          searchBarState = searchBarState,
-          onSearch = onQueryChanged,
-          modifier = Modifier.fillMaxWidth(),
-          placeholder = { Text(strings.fieldLabel) },
-          leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        )
-      },
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+    if (showSearchBar) {
+      SearchBar(
+        state = searchBarState,
+        inputField = {
+          SearchBarDefaults.InputField(
+            textFieldState = textFieldState,
+            searchBarState = searchBarState,
+            onSearch = onQueryChanged,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(strings.fieldLabel) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+          )
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+      )
+    }
 
     when {
       state.query.trim().isEmpty() ->

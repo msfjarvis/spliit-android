@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -26,8 +28,10 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +62,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+internal fun canSubmitExpense(uploadPending: Boolean, receiptScanPending: Boolean): Boolean =
+  !uploadPending && !receiptScanPending
+
 /**
  * All copy used by [ExpenseFormScreen]. Supply localized strings at the call site; this feature
  * deliberately does not own Android resources.
@@ -87,7 +94,8 @@ data class ExpenseFormStrings(
   val saving: String = "Saving…",
   val saveError: String = "Could not save the expense. Try again.",
   val cancel: String = "Cancel",
-  val addReceiptAction: String = "Add receipt",
+  val addPhotoAction: String = "Attach photo",
+  val readReceiptAction: String = "Read receipt photo",
   val tapToChoose: String = "Tap to choose",
   val titleTooShort: String = "Enter at least two characters.",
   val amountMissing: String = "You must enter an amount.",
@@ -120,7 +128,7 @@ data class ExpenseFormStrings(
  * Controlled expense editor. Every durable value is supplied by the caller and changed by
  * callbacks.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpenseFormScreen(
   draft: ExpenseFormDraft,
@@ -138,6 +146,9 @@ fun ExpenseFormScreen(
   onCancel: () -> Unit,
   isSubmitting: Boolean = false,
   hasSaveError: Boolean = false,
+  onAttachPhoto: () -> Unit = {},
+  canAttachPhoto: Boolean = true,
+  onReadReceiptPhoto: () -> Unit = {},
   receiptContent: @Composable () -> Unit = {},
   additionalContent: @Composable () -> Unit = {},
   modifier: Modifier = Modifier,
@@ -145,7 +156,7 @@ fun ExpenseFormScreen(
   var hasAttemptedSubmit by rememberSaveable { mutableStateOf(false) }
   var payerMenuExpanded by remember { mutableStateOf(false) }
   var datePickerVisible by remember { mutableStateOf(false) }
-  var receiptActionsExpanded by rememberSaveable { mutableStateOf(false) }
+  var receiptMenuExpanded by rememberSaveable { mutableStateOf(false) }
   val currencyInput = draft.originalCurrencyCode.orEmpty().trim()
   val invalidCurrency =
     currencyInput.isNotEmpty() &&
@@ -175,17 +186,40 @@ fun ExpenseFormScreen(
       )
     },
     floatingActionButton = {
-      Column(
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+      FloatingActionButtonMenu(
+        expanded = receiptMenuExpanded,
+        button = {
+          androidx.compose.material3.ToggleFloatingActionButton(
+            checked = receiptMenuExpanded,
+            onCheckedChange = { receiptMenuExpanded = it },
+          ) {
+            Icon(
+              imageVector =
+                if (receiptMenuExpanded) Icons.AutoMirrored.Filled.ReceiptLong
+                else Icons.Filled.CameraAlt,
+              contentDescription = strings.readReceiptAction,
+            )
+          }
+        },
       ) {
-        if (receiptActionsExpanded) receiptContent()
-        FloatingActionButton(onClick = { receiptActionsExpanded = !receiptActionsExpanded }) {
-          Text(
-            if (receiptActionsExpanded) strings.cancel else strings.addReceiptAction,
-            maxLines = 1,
+        if (canAttachPhoto) {
+          FloatingActionButtonMenuItem(
+            onClick = {
+              receiptMenuExpanded = false
+              onAttachPhoto()
+            },
+            icon = { Icon(Icons.Filled.CameraAlt, contentDescription = null) },
+            text = { Text(strings.addPhotoAction) },
           )
         }
+        FloatingActionButtonMenuItem(
+          onClick = {
+            receiptMenuExpanded = false
+            onReadReceiptPhoto()
+          },
+          icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null) },
+          text = { Text(strings.readReceiptAction) },
+        )
       }
     },
   ) { padding ->
@@ -197,6 +231,7 @@ fun ExpenseFormScreen(
           .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      receiptContent()
       if (hasSaveError) Text(strings.saveError, color = MaterialTheme.colorScheme.error)
       OutlinedTextField(
         value = draft.title,

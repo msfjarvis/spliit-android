@@ -6,6 +6,10 @@
  */
 package dev.msfjarvis.spliit.android.expense.entry
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -13,6 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +31,7 @@ import dev.msfjarvis.spliit.android.documents.ui.DocumentAttachments
 import dev.msfjarvis.spliit.android.documents.ui.rememberDocumentUploadStateHolder
 import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormScreen
 import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormStrings
+import dev.msfjarvis.spliit.android.expense.ui.canSubmitExpense
 import dev.msfjarvis.spliit.android.receipt.ReceiptCapture
 import dev.msfjarvis.spliit.android.receipt.ReceiptCaptureStringIds
 
@@ -38,6 +47,24 @@ fun ExpenseEntryRoute(
   val state = viewModel.state.collectAsStateWithLifecycle().value
   val uploads = rememberDocumentUploadStateHolder(instanceUrl)
   val uploadState = uploads.state.collectAsStateWithLifecycle().value
+  var receiptImage by remember { mutableStateOf<Uri?>(null) }
+  var receiptScanPending by remember { mutableStateOf(false) }
+  val attachPhoto =
+    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+      if (
+        uri != null &&
+          !viewModel.state.value.isSubmitting &&
+          viewModel.state.value.created == null &&
+          !uploads.state.value.unsupported
+      ) {
+        uploads.attach(uri.toString())
+      }
+    }
+  val readReceipt =
+    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+      receiptImage = uri
+      receiptScanPending = uri != null
+    }
   val created = state.created
   LaunchedEffect(created, state.defaultSplitSaveError) {
     if (created != null && !state.defaultSplitSaveError) {
@@ -76,11 +103,30 @@ fun ExpenseEntryRoute(
     onReimbursementChange = viewModel::updateReimbursement,
     onSubmit = {
       val latest = uploads.state.value
-      if (!latest.isUploading) viewModel.submit(latest.documents)
+      if (canSubmitExpense(latest.isUploading, receiptScanPending)) {
+        viewModel.submit(latest.documents)
+      }
     },
     onCancel = onCancel,
-    isSubmitting = state.isSubmitting || uploadState.isUploading,
+    isSubmitting = state.isSubmitting || uploadState.isUploading || receiptScanPending,
     hasSaveError = state.errorMessage != null,
+    onAttachPhoto = {
+      if (
+        !viewModel.state.value.isSubmitting &&
+          !uploads.state.value.isUploading &&
+          viewModel.state.value.created == null &&
+          !uploads.state.value.unsupported
+      ) {
+        attachPhoto.launch(
+          PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+      }
+    },
+    canAttachPhoto = !uploadState.unsupported,
+    onReadReceiptPhoto = {
+      receiptImage = null
+      readReceipt.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    },
     additionalContent = {
       CategoryPickerRoute(
         instanceUrl = instanceUrl,
@@ -103,7 +149,6 @@ fun ExpenseEntryRoute(
         },
         strings =
           DocumentAttachmentStrings(
-            addPhoto = stringResource(R.string.document_add),
             uploading = stringResource(R.string.document_uploading),
             unsupported = stringResource(R.string.document_unsupported),
             failed = stringResource(R.string.document_failed),
@@ -111,6 +156,7 @@ fun ExpenseEntryRoute(
           ),
       )
       ReceiptCapture(
+        imageUri = receiptImage,
         strings =
           ReceiptCaptureStringIds(
             chooseImage = R.string.receipt_choose,
@@ -123,6 +169,7 @@ fun ExpenseEntryRoute(
             notAttached = R.string.receipt_not_attached,
           ),
         onScan = viewModel::applyReceipt,
+        onScanningChanged = { receiptScanPending = it },
       )
     },
   )

@@ -13,14 +13,10 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,7 +46,6 @@ import kotlinx.coroutines.withContext
 
 /** Caller-provided localized copy for the attachment section. */
 data class DocumentAttachmentStrings(
-  val addPhoto: String,
   val uploading: String,
   val unsupported: String,
   val failed: String,
@@ -147,24 +142,10 @@ fun DocumentAttachments(
   modifier: Modifier = Modifier,
 ) {
   val state by holder.state.collectAsStateWithLifecycle()
-  val picker =
-    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-      if (uri != null && enabled && canModify()) holder.attach(uri.toString())
-    }
-
   Column(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Button(
-      enabled = enabled && !state.unsupported,
-      onClick = {
-        if (canModify())
-          picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-      },
-    ) {
-      Text(strings.addPhoto, maxLines = 1)
-    }
     if (state.isUploading) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CircularProgressIndicator()

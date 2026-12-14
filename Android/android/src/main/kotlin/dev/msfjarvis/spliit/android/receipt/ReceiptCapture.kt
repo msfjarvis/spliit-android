@@ -8,22 +8,18 @@ package dev.msfjarvis.spliit.android.receipt
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,7 +37,6 @@ import java.io.Closeable
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** String resources required by [ReceiptCapture]. */
@@ -64,49 +59,40 @@ data class ReceiptCaptureStringIds(
 fun ReceiptCapture(
   strings: ReceiptCaptureStringIds,
   categories: List<ReceiptCategory> = emptyList(),
+  imageUri: Uri?,
   onScan: (ReceiptScan) -> Unit,
+  onScanningChanged: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current.applicationContext
   val scanner = remember(context) { MlKitReceiptScanner(context) }
   DisposableEffect(scanner) { onDispose(scanner::close) }
 
-  val scope = rememberCoroutineScope()
   var isScanning by remember { mutableStateOf(false) }
   var failed by remember { mutableStateOf(false) }
   var scan by remember { mutableStateOf<ReceiptScan?>(null) }
 
-  val picker =
-    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-      if (uri != null) {
-        scope.launch {
-          isScanning = true
-          failed = false
-          scan = null
-          try {
-            val result = scanner.scan(uri, categories)
-            scan = result
-            onScan(result)
-          } catch (cancelled: CancellationException) {
-            throw cancelled
-          } catch (_: Exception) {
-            failed = true
-          } finally {
-            isScanning = false
-          }
-        }
-      }
+  LaunchedEffect(imageUri, scanner, categories) {
+    val uri = imageUri ?: return@LaunchedEffect
+    isScanning = true
+    onScanningChanged(true)
+    failed = false
+    scan = null
+    try {
+      val result = scanner.scan(uri, categories)
+      scan = result
+      onScan(result)
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      failed = true
+    } finally {
+      isScanning = false
+      onScanningChanged(false)
     }
+  }
 
   Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Button(
-      onClick = {
-        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-      },
-      enabled = !isScanning,
-    ) {
-      Text(stringResource(strings.chooseImage), maxLines = 1)
-    }
     Text(stringResource(strings.notAttached), style = MaterialTheme.typography.bodySmall)
     if (isScanning) {
       CircularProgressIndicator()

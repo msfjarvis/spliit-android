@@ -125,6 +125,8 @@
   <string name="expense_percentage">Percent</string>
   <string name="expense_reimbursement">This is a reimbursement</string>
   <string name="expense_save">Save</string>
+  <string name="expense_attach_photo">Attach photo</string>
+  <string name="expense_read_receipt">Read receipt photo</string>
   <string name="expense_saving">Saving…</string>
   <string name="expense_save_error">Couldn’t save the expense. Try again.</string>
   <string name="expense_amount_missing">You must enter an amount.</string>
@@ -197,6 +199,8 @@
   <string name="search_hint">Search titles and notes.</string>
   <string name="search_no_results">No expenses found</string>
   <string name="search_no_results_for">No results for “%1$s”.</string>
+  <string name="search_clear">Clear search</string>
+  <string name="search_close">Close search</string>
   <string name="split_save_default">Save this split as the group default</string>
   <string name="split_save_error">The expense was saved, but its default split couldn’t be saved on this device.</string>
 </resources>

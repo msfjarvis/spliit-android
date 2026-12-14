@@ -10,27 +10,38 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AppBarWithSearch
+import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -43,8 +54,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -87,6 +100,7 @@ import dev.msfjarvis.spliit.android.expense.entry.ExpenseEntryViewModel
 import dev.msfjarvis.spliit.android.expense.transport.ExpenseDetails
 import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormScreen
 import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormStrings
+import dev.msfjarvis.spliit.android.expense.ui.canSubmitExpense
 import dev.msfjarvis.spliit.android.groupedit.GroupEditRoute
 import dev.msfjarvis.spliit.android.groupedit.GroupEditStringIds
 import dev.msfjarvis.spliit.android.groupedit.GroupEditViewModel
@@ -100,6 +114,8 @@ import dev.msfjarvis.spliit.android.identity.resolveIdentity
 import dev.msfjarvis.spliit.android.links.IncomingLink
 import dev.msfjarvis.spliit.android.qr.ScanGroupQrScreen
 import dev.msfjarvis.spliit.android.qr.ScanGroupQrStrings
+import dev.msfjarvis.spliit.android.receipt.ReceiptCapture
+import dev.msfjarvis.spliit.android.receipt.ReceiptCaptureStringIds
 import dev.msfjarvis.spliit.android.search.ExpenseSearchScreen
 import dev.msfjarvis.spliit.android.search.ExpenseSearchStrings
 import dev.msfjarvis.spliit.android.search.ExpenseSearchViewModel
@@ -107,6 +123,7 @@ import dev.msfjarvis.spliit.android.settings.SettingsScreen
 import dev.msfjarvis.spliit.android.settings.SettingsStringIds
 import dev.msfjarvis.spliit.android.ui.GroupsListScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -400,6 +417,8 @@ private fun expenseLabels(): ExpenseFormStrings {
     saving = stringResource(R.string.expense_saving),
     saveError = stringResource(R.string.expense_save_error),
     cancel = stringResource(R.string.groups_cancel),
+    addPhotoAction = stringResource(R.string.expense_attach_photo),
+    readReceiptAction = stringResource(R.string.expense_read_receipt),
     titleTooShort = stringResource(R.string.create_short),
     amountMissing = stringResource(R.string.expense_amount_missing),
     invalidNumber = stringResource(R.string.expense_number_invalid),
@@ -532,6 +551,10 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
         androidx.compose.animation.slideOutHorizontally(targetOffsetX = { -it })
     },
     popTransitionSpec = {
+      androidx.compose.animation.slideInHorizontally(initialOffsetX = { -it }) togetherWith
+        androidx.compose.animation.slideOutHorizontally(targetOffsetX = { it })
+    },
+    predictivePopTransitionSpec = {
       androidx.compose.animation.slideInHorizontally(initialOffsetX = { -it }) togetherWith
         androidx.compose.animation.slideOutHorizontally(targetOffsetX = { it })
     },
@@ -795,6 +818,24 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
             val state by vm.state.collectAsStateWithLifecycle()
             val uploads = rememberDocumentUploadStateHolder(route.instance, state.edit.documents)
             val uploadState by uploads.state.collectAsStateWithLifecycle()
+            var receiptImage by remember { mutableStateOf<Uri?>(null) }
+            var receiptScanPending by remember { mutableStateOf(false) }
+            val attachPhoto =
+              rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                if (
+                  uri != null &&
+                    !vm.state.value.isSaving &&
+                    !vm.state.value.saved &&
+                    !uploads.state.value.unsupported
+                ) {
+                  uploads.attach(uri.toString())
+                }
+              }
+            val readReceipt =
+              rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+                receiptImage = uri
+                receiptScanPending = uri != null
+              }
             LaunchedEffect(state.saved) {
               if (state.saved) {
                 financeRefreshVersion += 1
@@ -821,11 +862,32 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
               onReimbursementChange = vm::updateReimbursement,
               onSubmit = {
                 val latest = uploads.state.value
-                if (!latest.isUploading) vm.save(latest.documents)
+                if (canSubmitExpense(latest.isUploading, receiptScanPending)) {
+                  vm.save(latest.documents)
+                }
               },
               onCancel = { backStack.removeLastOrNull() },
-              isSubmitting = state.isSaving || uploadState.isUploading,
+              isSubmitting = state.isSaving || uploadState.isUploading || receiptScanPending,
               hasSaveError = state.hasError,
+              onAttachPhoto = {
+                if (
+                  !vm.state.value.isSaving &&
+                    !uploadState.isUploading &&
+                    !vm.state.value.saved &&
+                    !uploads.state.value.unsupported
+                ) {
+                  attachPhoto.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                  )
+                }
+              },
+              canAttachPhoto = !uploadState.unsupported,
+              onReadReceiptPhoto = {
+                receiptImage = null
+                readReceipt.launch(
+                  PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+              },
               additionalContent = {
                 CategoryPickerRoute(
                   instanceUrl = route.instance,
@@ -844,12 +906,27 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                   canModify = { !vm.state.value.isSaving && !vm.state.value.saved },
                   strings =
                     DocumentAttachmentStrings(
-                      addPhoto = stringResource(R.string.document_add),
                       uploading = stringResource(R.string.document_uploading),
                       unsupported = stringResource(R.string.document_unsupported),
                       failed = stringResource(R.string.document_failed),
                       remove = stringResource(R.string.document_remove),
                     ),
+                )
+                ReceiptCapture(
+                  imageUri = receiptImage,
+                  strings =
+                    ReceiptCaptureStringIds(
+                      chooseImage = R.string.receipt_choose,
+                      scanning = R.string.receipt_scanning,
+                      scanFailed = R.string.receipt_failure,
+                      noDetailsFound = R.string.receipt_empty,
+                      titleLabel = R.string.receipt_title,
+                      totalLabel = R.string.receipt_total,
+                      dateLabel = R.string.receipt_date,
+                      notAttached = R.string.receipt_not_attached,
+                    ),
+                  onScan = vm::applyReceipt,
+                  onScanningChanged = { receiptScanPending = it },
                 )
               },
             )
@@ -1050,8 +1127,53 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                 mutableStateOf(GroupTab.EXPENSES.name)
               }
             val selectedTab = GroupTab.valueOf(selectedTabName)
+            val focusManager = LocalFocusManager.current
+            val searchBarState = rememberSearchBarState()
+            val searchTextFieldState = rememberTextFieldState()
+            val searchInputField: @Composable () -> Unit = {
+              SearchBarDefaults.InputField(
+                textFieldState = searchTextFieldState,
+                searchBarState = searchBarState,
+                onSearch = {},
+                placeholder = { Text(stringResource(R.string.search_title)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                  val hasQuery = searchTextFieldState.text.isNotEmpty()
+                  IconButton(
+                    onClick = {
+                      if (hasQuery) searchTextFieldState.clearText()
+                      else selectedTabName = tabBeforeSearchName
+                    }
+                  ) {
+                    Icon(
+                      Icons.Filled.Close,
+                      contentDescription =
+                        stringResource(
+                          if (hasQuery) R.string.search_clear else R.string.search_close
+                        ),
+                    )
+                  }
+                },
+              )
+            }
+            val searchBarColors =
+              SearchBarDefaults.appBarWithSearchColors(
+                searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
+              )
+            val isCommittedGroupDestination = backStack.lastOrNull() == route
+            LaunchedEffect(selectedTab, isCommittedGroupDestination, searchBarState) {
+              if (selectedTab == GroupTab.SEARCH && isCommittedGroupDestination) {
+                searchBarState.animateToExpanded()
+                snapshotFlow { searchBarState.currentValue }
+                  .first { it == androidx.compose.material3.SearchBarValue.Collapsed }
+                selectedTabName = tabBeforeSearchName
+              } else {
+                focusManager.clearFocus(force = true)
+                searchBarState.animateToCollapsed()
+              }
+            }
             SideEffect {
-              groupSearchActive = backStack.lastOrNull() == route && selectedTab == GroupTab.SEARCH
+              groupSearchActive = isCommittedGroupDestination && selectedTab == GroupTab.SEARCH
             }
             LaunchedEffect(searchBackRequest) {
               if (searchBackRequest > 0 && backStack.lastOrNull() == route) {
@@ -1062,9 +1184,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
               if (selectedTab != GroupTab.SEARCH) tabBeforeSearchName = selectedTab.name
               selectedTabName = GroupTab.SEARCH.name
             }
-            BackHandler(
-              enabled = selectedTab == GroupTab.SEARCH && backStack.lastOrNull() == route
-            ) {
+            BackHandler(enabled = selectedTab == GroupTab.SEARCH && isCommittedGroupDestination) {
               selectedTabName = tabBeforeSearchName
             }
             val model: GroupDetailViewModel = viewModel {
@@ -1137,193 +1257,269 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
               )
             Scaffold(
               topBar = {
-                androidx.compose.material3.TopAppBar(
-                  title = {
-                    Text(state.value.group?.name ?: stringResource(R.string.detail_title))
-                  },
-                  navigationIcon = {
-                    IconButton(
-                      onClick = {
-                        if (selectedTab == GroupTab.SEARCH) {
-                          selectedTabName = tabBeforeSearchName
-                        } else {
-                          backStack.removeLastOrNull()
+                if (selectedTab == GroupTab.SEARCH && isCommittedGroupDestination) {
+                  AppBarWithSearch(
+                    state = searchBarState,
+                    colors = searchBarColors,
+                    inputField = searchInputField,
+                  )
+                } else {
+                  androidx.compose.material3.TopAppBar(
+                    title = {
+                      Text(state.value.group?.name ?: stringResource(R.string.detail_title))
+                    },
+                    navigationIcon = {
+                      IconButton(
+                        onClick = {
+                          if (selectedTab == GroupTab.SEARCH && isCommittedGroupDestination) {
+                            selectedTabName = tabBeforeSearchName
+                          } else {
+                            backStack.removeLastOrNull()
+                          }
                         }
-                      }
-                    ) {
-                      Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.common_back),
-                      )
-                    }
-                  },
-                  actions = {
-                    IconButton(onClick = ::openSearch) {
-                      Icon(
-                        Icons.Filled.Search,
-                        contentDescription = stringResource(R.string.search_title),
-                      )
-                    }
-                    IconButton(
-                      onClick = {
-                        val link =
-                          Uri.parse(route.instance)
-                            .buildUpon()
-                            .appendPath("groups")
-                            .appendPath(route.groupId)
-                            .build()
-                            .toString()
-                        val intent =
-                          Intent(Intent.ACTION_SEND)
-                            .setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, link)
-                        context.startActivity(
-                          Intent.createChooser(intent, context.getString(R.string.group_share))
+                      ) {
+                        Icon(
+                          Icons.AutoMirrored.Filled.ArrowBack,
+                          contentDescription = stringResource(R.string.common_back),
                         )
                       }
-                    ) {
-                      Icon(
-                        Icons.Filled.Share,
-                        contentDescription = stringResource(R.string.group_share),
-                      )
-                    }
-                  },
-                )
+                    },
+                    actions = {
+                      IconButton(onClick = ::openSearch) {
+                        Icon(
+                          Icons.Filled.Search,
+                          contentDescription = stringResource(R.string.search_title),
+                        )
+                      }
+                      IconButton(
+                        onClick = {
+                          val link =
+                            Uri.parse(route.instance)
+                              .buildUpon()
+                              .appendPath("groups")
+                              .appendPath(route.groupId)
+                              .build()
+                              .toString()
+                          val intent =
+                            Intent(Intent.ACTION_SEND)
+                              .setType("text/plain")
+                              .putExtra(Intent.EXTRA_TEXT, link)
+                          context.startActivity(
+                            Intent.createChooser(intent, context.getString(R.string.group_share))
+                          )
+                        }
+                      ) {
+                        Icon(
+                          Icons.Filled.Share,
+                          contentDescription = stringResource(R.string.group_share),
+                        )
+                      }
+                    },
+                  )
+                }
               }
             ) { contentPadding ->
-              Column(Modifier.fillMaxSize().padding(contentPadding)) {
-                val tabs = GroupTab.entries.filter { it != GroupTab.SEARCH }
-                PrimaryTabRow(
-                  selectedTabIndex =
-                    tabs.indexOf(selectedTab.takeIf { it != GroupTab.SEARCH } ?: GroupTab.EXPENSES)
-                ) {
-                  tabs.forEach { tab ->
-                    val label =
-                      when (tab) {
-                        GroupTab.EXPENSES -> stringResource(R.string.detail_expenses)
-                        GroupTab.BALANCES -> stringResource(R.string.finance_balances)
-                        GroupTab.TOTALS -> stringResource(R.string.finance_totals)
-                        GroupTab.ACTIVITY -> stringResource(R.string.finance_activity)
-                        GroupTab.SEARCH -> ""
+              Box(Modifier.fillMaxSize().padding(contentPadding)) {
+                Column(Modifier.fillMaxSize()) {
+                  if (selectedTab != GroupTab.SEARCH) {
+                    val tabs = GroupTab.entries.filter { it != GroupTab.SEARCH }
+                    PrimaryTabRow(selectedTabIndex = tabs.indexOf(selectedTab)) {
+                      tabs.forEach { tab ->
+                        val label =
+                          when (tab) {
+                            GroupTab.EXPENSES -> stringResource(R.string.detail_expenses)
+                            GroupTab.BALANCES -> stringResource(R.string.finance_balances)
+                            GroupTab.TOTALS -> stringResource(R.string.finance_totals)
+                            GroupTab.ACTIVITY -> stringResource(R.string.finance_activity)
+                            GroupTab.SEARCH -> ""
+                          }
+                        Tab(
+                          selected = selectedTab == tab,
+                          onClick = { selectedTabName = tab.name },
+                          text = { Text(label) },
+                        )
                       }
-                    Tab(
-                      selected = selectedTab == tab,
-                      onClick = { selectedTabName = tab.name },
-                      text = { Text(label) },
-                    )
+                    }
                   }
-                }
-                when (selectedTab) {
-                  GroupTab.EXPENSES ->
-                    GroupDetailScreen(
-                      state = state.value,
-                      onBack = { backStack.removeLastOrNull() },
-                      onRefresh = model::refresh,
-                      onLoadMore = model::loadMore,
-                      onExpenseClick =
-                        state.value.group?.let { group ->
-                          { expense ->
-                            backStack.add(
-                              ExpenseDetailDestination(route.instance, group, expense.id)
-                            )
-                          }
-                        },
-                      onAddExpense =
-                        state.value.group?.let { group ->
-                          { backStack.add(ExpenseRoute(route.instance, group)) }
-                        },
-                      onBalances = { selectedTabName = GroupTab.BALANCES.name },
-                      onTotals = { selectedTabName = GroupTab.TOTALS.name },
-                      onActivity = { selectedTabName = GroupTab.ACTIVITY.name },
-                      onSearch = ::openSearch,
-                      onShare = null,
-                      modifier = Modifier.fillMaxSize(),
-                      showTopBar = false,
-                      showNavigation = false,
-                      onEditGroup =
-                        state.value.group?.let { group ->
-                          {
-                            backStack.add(
-                              GroupEditDestination(
-                                route.instance,
-                                group,
-                                state.value.participantsWithExpenses,
+                  when (selectedTab) {
+                    GroupTab.EXPENSES ->
+                      GroupDetailScreen(
+                        state = state.value,
+                        onBack = { backStack.removeLastOrNull() },
+                        onRefresh = model::refresh,
+                        onLoadMore = model::loadMore,
+                        onExpenseClick =
+                          state.value.group?.let { group ->
+                            { expense ->
+                              backStack.add(
+                                ExpenseDetailDestination(route.instance, group, expense.id)
                               )
-                            )
-                          }
-                        },
-                      onIdentity =
-                        state.value.group?.let { group ->
-                          { backStack.add(IdentityRoute(route.instance, group)) }
-                        },
-                      strings =
-                        labels.copy(
-                          balances = stringResource(R.string.finance_balances),
-                          totals = stringResource(R.string.finance_totals),
-                          activity = stringResource(R.string.finance_activity),
-                          identity = stringResource(R.string.identity_title),
-                          editGroup = stringResource(R.string.group_edit),
-                          share = stringResource(R.string.group_share),
-                          search = stringResource(R.string.search_title),
-                        ),
-                    )
-                  GroupTab.BALANCES ->
-                    FinanceRouteScreen(
-                      FinanceRoute(route.instance, route.groupId, false),
-                      groups,
-                      onBack = {},
-                      showTopBar = false,
-                      refreshVersion = financeRefreshVersion,
-                    )
-                  GroupTab.TOTALS ->
-                    FinanceRouteScreen(
-                      FinanceRoute(route.instance, route.groupId, true),
-                      groups,
-                      onBack = {},
-                      showTopBar = false,
-                      refreshVersion = financeRefreshVersion,
-                    )
-                  GroupTab.ACTIVITY ->
-                    ActivityRouteScreen(
-                      ActivityRoute(route.instance, route.groupId),
-                      onBack = {},
-                      showTopBar = false,
-                    )
-                  GroupTab.SEARCH -> {
-                    val group = state.value.group
-                    if (group != null) {
-                      val vm: ExpenseSearchViewModel = viewModel {
-                        ExpenseSearchViewModel(route.instance, group.id, error)
-                      }
-                      val searchState by vm.state.collectAsStateWithLifecycle()
-                      ExpenseSearchScreen(
-                        state = searchState,
-                        onQueryChanged = vm::onQueryChanged,
-                        onLoadNextPage = vm::loadNextPage,
-                        onExpenseClick = { expense ->
-                          backStack.add(ExpenseDetailDestination(route.instance, group, expense.id))
-                        },
+                            }
+                          },
+                        onAddExpense =
+                          state.value.group?.let { group ->
+                            { backStack.add(ExpenseRoute(route.instance, group)) }
+                          },
+                        onBalances = { selectedTabName = GroupTab.BALANCES.name },
+                        onTotals = { selectedTabName = GroupTab.TOTALS.name },
+                        onActivity = { selectedTabName = GroupTab.ACTIVITY.name },
+                        onSearch = ::openSearch,
+                        onShare = null,
                         modifier = Modifier.fillMaxSize(),
+                        showTopBar = false,
+                        showNavigation = false,
+                        onEditGroup =
+                          state.value.group?.let { group ->
+                            {
+                              backStack.add(
+                                GroupEditDestination(
+                                  route.instance,
+                                  group,
+                                  state.value.participantsWithExpenses,
+                                )
+                              )
+                            }
+                          },
+                        onIdentity =
+                          state.value.group?.let { group ->
+                            { backStack.add(IdentityRoute(route.instance, group)) }
+                          },
                         strings =
-                          ExpenseSearchStrings(
-                            fieldLabel = stringResource(R.string.search_title),
-                            promptTitle = stringResource(R.string.search_prompt),
-                            promptDescription = stringResource(R.string.search_hint),
-                            noResultsTitle = stringResource(R.string.search_no_results),
-                            noResultsDescription = {
-                              context.getString(R.string.search_no_results_for, it)
-                            },
-                            loading = stringResource(R.string.common_loading),
-                            loadMore = stringResource(R.string.detail_load_more),
-                            retry = stringResource(R.string.groups_try_again),
-                            paidBy = { context.getString(R.string.detail_paid_by, it) },
-                            amount = {
-                              formatAmount(it.amount, group.currency, group.currencyCode)
-                            },
-                            date = { displayDate(it.expenseDate) },
-                            loadingMore = stringResource(R.string.common_loading),
+                          labels.copy(
+                            balances = stringResource(R.string.finance_balances),
+                            totals = stringResource(R.string.finance_totals),
+                            activity = stringResource(R.string.finance_activity),
+                            identity = stringResource(R.string.identity_title),
+                            editGroup = stringResource(R.string.group_edit),
+                            share = stringResource(R.string.group_share),
+                            search = stringResource(R.string.search_title),
                           ),
                       )
+                    GroupTab.BALANCES ->
+                      FinanceRouteScreen(
+                        FinanceRoute(route.instance, route.groupId, false),
+                        groups,
+                        onBack = {},
+                        showTopBar = false,
+                        refreshVersion = financeRefreshVersion,
+                      )
+                    GroupTab.TOTALS ->
+                      FinanceRouteScreen(
+                        FinanceRoute(route.instance, route.groupId, true),
+                        groups,
+                        onBack = {},
+                        showTopBar = false,
+                        refreshVersion = financeRefreshVersion,
+                      )
+                    GroupTab.ACTIVITY ->
+                      ActivityRouteScreen(
+                        ActivityRoute(route.instance, route.groupId),
+                        onBack = {},
+                        showTopBar = false,
+                      )
+                    GroupTab.SEARCH -> {
+                      val searchGroup = group
+                      if (searchGroup != null && !isCommittedGroupDestination) {
+                        GroupDetailScreen(
+                          state = state.value,
+                          onBack = { backStack.removeLastOrNull() },
+                          onRefresh = model::refresh,
+                          onLoadMore = model::loadMore,
+                          onExpenseClick = null,
+                          onAddExpense = null,
+                          onBalances = {},
+                          onTotals = {},
+                          onActivity = {},
+                          onSearch = {},
+                          onShare = null,
+                          modifier = Modifier.fillMaxSize(),
+                          showTopBar = false,
+                          showNavigation = false,
+                          onEditGroup = null,
+                          onIdentity = null,
+                          strings = labels,
+                        )
+                      } else if (searchGroup != null) {
+                        val vm: ExpenseSearchViewModel = viewModel {
+                          ExpenseSearchViewModel(route.instance, searchGroup.id, error)
+                        }
+                        val searchState by vm.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(searchTextFieldState, vm) {
+                          snapshotFlow { searchTextFieldState.text.toString() }
+                            .collect(vm::onQueryChanged)
+                        }
+                        ExpandedFullScreenContainedSearchBar(
+                          state = searchBarState,
+                          inputField = {
+                            SearchBarDefaults.InputField(
+                              textFieldState = searchTextFieldState,
+                              searchBarState = searchBarState,
+                              onSearch = vm::onQueryChanged,
+                              colors = searchBarColors.searchBarColors.inputFieldColors,
+                              placeholder = { Text(stringResource(R.string.search_title)) },
+                              leadingIcon = {
+                                Icon(Icons.Filled.Search, contentDescription = null)
+                              },
+                              trailingIcon = {
+                                val hasQuery = searchTextFieldState.text.isNotEmpty()
+                                IconButton(
+                                  onClick = {
+                                    if (hasQuery) searchTextFieldState.clearText()
+                                    else selectedTabName = tabBeforeSearchName
+                                  }
+                                ) {
+                                  Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription =
+                                      stringResource(
+                                        if (hasQuery) R.string.search_clear
+                                        else R.string.search_close
+                                      ),
+                                  )
+                                }
+                              },
+                            )
+                          },
+                          colors = searchBarColors.searchBarColors,
+                          content = {
+                            ExpenseSearchScreen(
+                              state = searchState,
+                              onQueryChanged = vm::onQueryChanged,
+                              onLoadNextPage = vm::loadNextPage,
+                              onExpenseClick = { expense ->
+                                backStack.add(
+                                  ExpenseDetailDestination(route.instance, searchGroup, expense.id)
+                                )
+                              },
+                              modifier = Modifier.fillMaxSize(),
+                              strings =
+                                ExpenseSearchStrings(
+                                  fieldLabel = stringResource(R.string.search_title),
+                                  promptTitle = stringResource(R.string.search_prompt),
+                                  promptDescription = stringResource(R.string.search_hint),
+                                  noResultsTitle = stringResource(R.string.search_no_results),
+                                  noResultsDescription = {
+                                    context.getString(R.string.search_no_results_for, it)
+                                  },
+                                  loading = stringResource(R.string.common_loading),
+                                  loadMore = stringResource(R.string.detail_load_more),
+                                  retry = stringResource(R.string.groups_try_again),
+                                  paidBy = { context.getString(R.string.detail_paid_by, it) },
+                                  amount = {
+                                    formatAmount(
+                                      it.amount,
+                                      searchGroup.currency,
+                                      searchGroup.currencyCode,
+                                    )
+                                  },
+                                  date = { displayDate(it.expenseDate) },
+                                  loadingMore = stringResource(R.string.common_loading),
+                                ),
+                              showSearchBar = false,
+                            )
+                          },
+                        )
+                      }
                     }
                   }
                 }

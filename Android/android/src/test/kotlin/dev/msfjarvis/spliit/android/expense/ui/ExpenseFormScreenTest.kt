@@ -15,6 +15,14 @@ import org.junit.jupiter.api.Test
 
 class ExpenseFormScreenTest {
   @Test
+  fun submitWaitsForReceiptScanAndDocumentUpload() {
+    assertEquals(false, canSubmitExpense(uploadPending = false, receiptScanPending = true))
+    assertEquals(false, canSubmitExpense(uploadPending = true, receiptScanPending = false))
+    assertEquals(false, canSubmitExpense(uploadPending = true, receiptScanPending = true))
+    assertEquals(true, canSubmitExpense(uploadPending = false, receiptScanPending = false))
+  }
+
+  @Test
   fun participantUpdateIsImmutableAndPreservesOtherRows() {
     val original = draft()
     val changed =

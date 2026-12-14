@@ -51,6 +51,39 @@ class ExpenseEditViewModel(
     if (it.isSaving) it else it.copy(edit = it.edit.copy(draft = draft), hasError = false)
   }
 
+  fun applyReceipt(scan: dev.msfjarvis.spliit.android.domain.receipt.ReceiptScan) {
+    mutableState.update { current ->
+      if (current.isSaving || current.saved) current
+      else {
+        val draft = current.edit.draft
+        val format =
+          java.text.NumberFormat.getNumberInstance(draft.locale).apply {
+            isGroupingUsed = false
+            maximumFractionDigits = 3
+          }
+        current.copy(
+          edit =
+            current.edit.copy(
+              draft =
+                draft.copy(
+                  title = scan.title ?: draft.title,
+                  amountText =
+                    if (!draft.conversionRequired)
+                      scan.total?.let(format::format) ?: draft.amountText
+                    else draft.amountText,
+                  originalAmountText =
+                    if (draft.conversionRequired)
+                      scan.total?.let(format::format) ?: draft.originalAmountText
+                    else draft.originalAmountText,
+                )
+            ),
+          date = scan.date ?: current.date,
+          hasError = false,
+        )
+      }
+    }
+  }
+
   fun updateDate(date: LocalDate) = mutableState.update {
     if (it.isSaving) it else it.copy(date = date, hasError = false)
   }
