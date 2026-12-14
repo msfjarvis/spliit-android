@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ios-to-android": {
+      "commit": "3b5552aefa4cdf0fe5996a002ff4dea7f0e14fe9",
+      "computedHash": "54d46a3b0a613f4c342af283730c4b26005efbd7c1854294957855ad41988a07",
+      "skillPath": "migration/ios-to-android/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
