@@ -7,19 +7,25 @@
 package dev.msfjarvis.spliit.android.categories
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.msfjarvis.spliit.android.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +53,7 @@ fun CategoryPicker(categories: List<ExpenseCategory>, selected: Int, onSelected:
   val resources = LocalContext.current.resources
   var expanded by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
+  val searchFocusRequester = remember { FocusRequester() }
   val ordered = categories.sortedWith { a, b ->
     val left = ExpenseCategoryName.name(resources, a.grouping, a.name)
     val right = ExpenseCategoryName.name(resources, b.grouping, b.name)
@@ -58,15 +65,24 @@ fun CategoryPicker(categories: List<ExpenseCategory>, selected: Int, onSelected:
       Text(
         "${stringResource(R.string.expense_category)}: " +
           (chosen?.let { ExpenseCategoryName.name(resources, it.grouping, it.name) }
-            ?: "Tap to choose"),
+            ?: stringResource(R.string.category_choose)),
         maxLines = 1,
       )
     }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+    DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = {
+        expanded = false
+        query = ""
+      },
+      modifier = Modifier.heightIn(max = 320.dp),
+    ) {
+      LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
       OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        label = { Text("Search categories") },
+        label = { Text(stringResource(R.string.category_search)) },
+        modifier = Modifier.focusRequester(searchFocusRequester),
         singleLine = true,
       )
       ordered

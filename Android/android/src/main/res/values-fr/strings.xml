@@ -157,6 +157,8 @@
   <string name="identity_not_now">Pas maintenant</string>
   <string name="expense_detail">Dépense</string>
   <string name="expense_category">Catégorie</string>
+  <string name="category_choose">Appuyer pour choisir</string>
+  <string name="category_search">Rechercher des catégories</string>
   <string name="expense_notes">Notes</string>
   <string name="expense_documents">Documents</string>
   <string name="expense_delete">Supprimer</string>
