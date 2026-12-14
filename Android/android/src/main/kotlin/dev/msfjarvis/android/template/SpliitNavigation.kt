@@ -22,6 +22,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -110,6 +111,8 @@ private data class ExpenseDetailDestination(
   val instance: String,
   val group: GroupDetail,
   val expenseId: String,
+  /** Bumped when a mutation makes the entry's own state stale; the key then denotes a new entry. */
+  val generation: Long = 0,
 ) : NavKey
 
 @Serializable
@@ -129,7 +132,12 @@ private data class GroupEditDestination(
 
 @Serializable private data class SearchRoute(val instance: String, val group: GroupDetail) : NavKey
 
-@Serializable private data class GroupRoute(val instance: String, val groupId: String) : NavKey
+@Serializable
+private data class GroupRoute(
+  val instance: String,
+  val groupId: String,
+  val generation: Long = 0,
+) : NavKey
 
 @Serializable
 private data class FinanceRoute(val instance: String, val groupId: String, val totals: Boolean) :
@@ -421,6 +429,13 @@ private fun createLabels() =
 internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> Unit) {
   val groups: GroupsViewModel = viewModel()
   val backStack = rememberNavBackStack(GroupsRoute)
+  var routeGeneration by remember { mutableLongStateOf(0L) }
+  // Re-adding a key with the same value reuses the entry, and its ViewModel with it. A mutation
+  // that invalidates what that entry holds has to move the key, not just the stack.
+  fun freshGeneration(): Long {
+    routeGeneration += 1
+    return routeGeneration
+  }
   var linkError by remember { mutableStateOf(false) }
   LaunchedEffect(incoming) {
     val text = incoming ?: return@LaunchedEffect
@@ -569,7 +584,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                       groups.rememberCreated(created.instanceUrl, created.id, created.name)
                     groups.setDefaultInstance(created.instanceUrl)
                     backStack.removeLastOrNull()
-                    backStack.add(GroupRoute(savedInstance, created.id))
+                    backStack.add(GroupRoute(savedInstance, created.id, freshGeneration()))
                   } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                   } catch (_: Exception) {
@@ -690,7 +705,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                     }
                     backStack.removeLastOrNull()
                     backStack.removeLastOrNull()
-                    backStack.add(GroupRoute(route.instance, route.group.id))
+                    backStack.add(GroupRoute(route.instance, route.group.id, freshGeneration()))
                   }
                 },
               )
@@ -710,7 +725,12 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                 backStack.removeLastOrNull()
                 backStack.removeLastOrNull()
                 backStack.add(
-                  ExpenseDetailDestination(route.instance, route.group, route.expense.id)
+                  ExpenseDetailDestination(
+                    route.instance,
+                    route.group,
+                    route.expense.id,
+                    freshGeneration(),
+                  )
                 )
               }
             }
@@ -800,7 +820,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                 onDeleted = {
                   backStack.removeLastOrNull()
                   backStack.removeLastOrNull()
-                  backStack.add(GroupRoute(route.instance, route.group.id))
+                  backStack.add(GroupRoute(route.instance, route.group.id, freshGeneration()))
                 },
               )
             } else if (actor?.isFailure == true) Text(stringResource(R.string.groups_storage_error))
