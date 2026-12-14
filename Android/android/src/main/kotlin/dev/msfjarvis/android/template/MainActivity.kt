@@ -41,6 +41,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.spliit.domain.SplitMode
 import dev.msfjarvis.android.template.activity.ActivityLogScreen
 import dev.msfjarvis.android.template.activity.ActivityLogStrings
 import dev.msfjarvis.android.template.activity.ActivityLogViewModel
@@ -53,16 +54,22 @@ import dev.msfjarvis.android.template.create.GroupCreateRoute
 import dev.msfjarvis.android.template.create.GroupCreateStringIds
 import dev.msfjarvis.android.template.create.GroupCreateViewModel
 import dev.msfjarvis.android.template.data.TRPCClient
+import dev.msfjarvis.android.template.detail.GroupDetail
 import dev.msfjarvis.android.template.detail.GroupDetailScreen
 import dev.msfjarvis.android.template.detail.GroupDetailStrings
 import dev.msfjarvis.android.template.detail.GroupDetailViewModel
 import dev.msfjarvis.android.template.detail.formatAmount
+import dev.msfjarvis.android.template.expense.entry.ExpenseEntryRoute
+import dev.msfjarvis.android.template.expense.entry.ExpenseEntryViewModel
+import dev.msfjarvis.android.template.expense.ui.ExpenseFormStrings
 import dev.msfjarvis.android.template.qr.ScanGroupQrScreen
 import dev.msfjarvis.android.template.qr.ScanGroupQrStrings
 import dev.msfjarvis.android.template.ui.GroupsListScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+
+@Serializable private data class ExpenseRoute(val instance: String, val group: GroupDetail) : NavKey
 
 @Serializable private data object GroupsRoute : NavKey
 
@@ -209,6 +216,55 @@ private fun FinanceRouteScreen(route: FinanceRoute, onBack: () -> Unit) {
   }
 }
 
+@Composable
+private fun expenseLabels(): ExpenseFormStrings {
+  val context = LocalContext.current
+  val even = stringResource(R.string.expense_evenly_explanation)
+  val sharesExplanation = stringResource(R.string.expense_shares_explanation)
+  val percentageExplanation = stringResource(R.string.expense_percentage_sum)
+  val amountExplanation = stringResource(R.string.expense_amount_sum)
+  return ExpenseFormStrings(
+    title = stringResource(R.string.expense_new),
+    expenseTitle = stringResource(R.string.expense_title),
+    amount = stringResource(R.string.expense_amount),
+    date = stringResource(R.string.expense_date),
+    paidBy = stringResource(R.string.expense_paid_by),
+    paidFor = stringResource(R.string.expense_paid_for),
+    selectAll = stringResource(R.string.expense_select_all),
+    selectNone = stringResource(R.string.expense_select_none),
+    splitMode = stringResource(R.string.expense_split),
+    evenly = stringResource(R.string.expense_evenly),
+    shares = stringResource(R.string.expense_shares),
+    percentage = stringResource(R.string.expense_percentage),
+    byAmount = stringResource(R.string.expense_amount),
+    amountUnit = stringResource(R.string.expense_amount),
+    reimbursement = stringResource(R.string.expense_reimbursement),
+    submit = stringResource(R.string.expense_save),
+    saving = stringResource(R.string.expense_saving),
+    saveError = stringResource(R.string.expense_save_error),
+    cancel = stringResource(R.string.groups_cancel),
+    titleTooShort = stringResource(R.string.create_short),
+    amountMissing = stringResource(R.string.expense_amount_missing),
+    invalidNumber = stringResource(R.string.expense_number_invalid),
+    amountZero = stringResource(R.string.expense_zero),
+    amountTooLarge = stringResource(R.string.expense_too_large),
+    payerMissing = stringResource(R.string.expense_payer_missing),
+    noParticipants = stringResource(R.string.expense_no_participants),
+    shareNotPositive = stringResource(R.string.expense_share_positive),
+    amountsDoNotSum = amountExplanation,
+    percentagesDoNotSum = percentageExplanation,
+    splitExplanation = {
+      when (it) {
+        SplitMode.EVENLY -> even
+        SplitMode.BY_SHARES -> sharesExplanation
+        SplitMode.BY_PERCENTAGE -> percentageExplanation
+        SplitMode.BY_AMOUNT -> amountExplanation
+      }
+    },
+    datedLabel = { label, date -> context.getString(R.string.expense_date_label, label, date) },
+  )
+}
+
 private fun createLabels() =
   GroupCreateStringIds(
     title = R.string.create_group,
@@ -341,6 +397,27 @@ private fun SpliitNavigation() {
                 },
               )
           }
+        is ExpenseRoute ->
+          NavEntry(route) {
+            val entry: ExpenseEntryViewModel = viewModel {
+              ExpenseEntryViewModel(
+                instanceUrl = route.instance,
+                groupId = route.group.id,
+                participants = route.group.participants,
+                groupCurrencyCode = route.group.currencyCode,
+              )
+            }
+            ExpenseEntryRoute(
+              viewModel = entry,
+              strings = expenseLabels(),
+              onCancel = { backStack.removeLastOrNull() },
+              onCreated = {
+                backStack.removeLastOrNull()
+                backStack.removeLastOrNull()
+                backStack.add(GroupRoute(route.instance, route.group.id))
+              },
+            )
+          }
         is GroupRoute ->
           NavEntry(route) {
             val context = LocalContext.current
@@ -369,6 +446,10 @@ private fun SpliitNavigation() {
               onBack = { backStack.removeLastOrNull() },
               onRefresh = model::refresh,
               onLoadMore = model::loadMore,
+              onAddExpense =
+                state.value.group?.let { group ->
+                  { backStack.add(ExpenseRoute(route.instance, group)) }
+                },
               onBalances = { backStack.add(FinanceRoute(route.instance, route.groupId, false)) },
               onTotals = { backStack.add(FinanceRoute(route.instance, route.groupId, true)) },
               onActivity = { backStack.add(ActivityRoute(route.instance, route.groupId)) },

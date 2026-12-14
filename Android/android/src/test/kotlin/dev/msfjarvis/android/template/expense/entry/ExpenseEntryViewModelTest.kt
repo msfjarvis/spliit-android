@@ -1,0 +1,123 @@
+/*
+ * Copyright © Harsh Shandilya.
+ * Use of this source code is governed by an MIT-style
+ * license that can be found in the LICENSE file or at
+ * https://opensource.org/licenses/MIT.
+ */
+package dev.msfjarvis.android.template.expense.entry
+
+import app.spliit.domain.SplitMode
+import app.spliit.domain.expense.ExpenseFormDraft
+import app.spliit.domain.expense.ParticipantShareDraft
+import java.time.LocalDate
+import java.util.Locale
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ExpenseEntryViewModelTest {
+  @Test
+  fun `BY_AMOUNT sends raw minor units using group currency precision`() {
+    val form =
+      state(
+          draft =
+            ExpenseFormDraft(
+              title = "Utilities",
+              amountText = "1234",
+              paidById = "p1",
+              splitMode = SplitMode.BY_AMOUNT,
+              participants =
+                listOf(
+                  ParticipantShareDraft("p1", "A", isIncluded = true, valueText = "500"),
+                  ParticipantShareDraft("p2", "B", isIncluded = true, valueText = "734"),
+                ),
+              minorUnitDigits = 0,
+              groupCurrencyCode = "JPY",
+              locale = Locale.US,
+            )
+        )
+        .toExpenseFormValues()
+
+    assertEquals(1234, form.amount)
+    assertEquals(listOf(500, 734), form.paidFor.map { it.shares })
+  }
+
+  @Test
+  fun `share and percentage modes encode hundredths independent of currency`() {
+    val values =
+      state(
+          draft =
+            ExpenseFormDraft(
+              title = "Dinner",
+              amountText = "12",
+              paidById = "p1",
+              splitMode = SplitMode.BY_SHARES,
+              participants =
+                listOf(ParticipantShareDraft("p1", "A", isIncluded = true, valueText = "1.25")),
+              minorUnitDigits = 0,
+              groupCurrencyCode = "JPY",
+              locale = Locale.US,
+            )
+        )
+        .toExpenseFormValues()
+
+    assertEquals(12, values.amount)
+    assertEquals(125, values.paidFor.single().shares)
+  }
+
+  @Test
+  fun `converted expense uses each currency precision and ISO instant date`() {
+    val form =
+      state(
+          draft =
+            ExpenseFormDraft(
+              title = "Lunch",
+              paidById = "p1",
+              participants = listOf(ParticipantShareDraft("p1", "A", isIncluded = true)),
+              groupCurrencyCode = "EUR",
+              originalCurrencyCode = "USD",
+              originalAmountText = "10.00",
+              conversionRateText = "0.9",
+              minorUnitDigits = 2,
+              locale = Locale.US,
+            ),
+          expenseDate = LocalDate.parse("2026-04-18"),
+        )
+        .toExpenseFormValues()
+
+    assertEquals(900, form.amount)
+    assertEquals(1000, form.originalAmount)
+    assertEquals("USD", form.originalCurrency)
+    assertEquals("0.9", form.conversionRate)
+    assertEquals("2026-04-18T00:00:00.000Z", form.expenseDate)
+  }
+
+  @Test
+  fun `a failed ambiguous create advances to a fresh ID before retry`() {
+    val generated = ArrayDeque(listOf("first-expense-id", "retry-expense-id"))
+    val ids = ExpenseAttemptIds { generated.removeFirst() }
+    val possiblyCommittedId = ids.currentId
+
+    ids.advanceAfterFailure()
+
+    assertEquals("first-expense-id", possiblyCommittedId)
+    assertEquals("retry-expense-id", ids.currentId)
+    assertNotEquals(possiblyCommittedId, ids.currentId)
+  }
+
+  @Test
+  fun `generated retry ids are nanoid length and URL safe`() {
+    val first = NanoExpenseId.generate()
+    val second = NanoExpenseId.generate()
+
+    assertEquals(21, first.length)
+    assertTrue(first.matches(Regex("[-_0-9a-zA-Z]{21}")))
+    assertNotEquals(first, second)
+  }
+
+  private fun state(
+    draft: ExpenseFormDraft,
+    expenseDate: LocalDate = LocalDate.parse("2026-04-18"),
+  ) = ExpenseEntryUiState(draft = draft, expenseDate = expenseDate)
+}
