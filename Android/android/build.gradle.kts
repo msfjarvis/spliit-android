@@ -40,7 +40,7 @@ dependencies {
 
 android {
   namespace = "dev.msfjarvis.android.template"
-  defaultConfig.applicationId = "dev.msfjarvis.android.template"
+  defaultConfig.applicationId = "dev.msfjarvis.spliit.android"
   defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   buildFeatures.compose = true
   testOptions.customSuites {
