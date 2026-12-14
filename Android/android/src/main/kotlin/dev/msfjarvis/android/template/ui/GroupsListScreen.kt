@@ -6,6 +6,7 @@
  */
 package dev.msfjarvis.android.template.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +49,8 @@ import dev.msfjarvis.android.template.R
 data class GroupListItem(
   val id: String,
   val name: String,
+  val instanceUrl: String = "",
+  val groupId: String = "",
   val participantCount: Int? = null,
   val createdAt: String? = null,
   val section: GroupListSection = GroupListSection.RECENT,
@@ -75,6 +80,12 @@ fun GroupsListScreen(
   state: GroupsListUiState,
   onRefresh: () -> Unit,
   onAddGroupUrl: (String) -> Unit,
+  onCreateGroup: () -> Unit,
+  onScanGroup: () -> Unit,
+  onOpenGroup: (GroupListItem) -> Unit,
+  onStar: (GroupListItem) -> Unit,
+  onArchive: (GroupListItem) -> Unit,
+  onForget: (GroupListItem) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var isAddDialogVisible by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +96,9 @@ fun GroupsListScreen(
       TopAppBar(
         title = { Text(stringResource(R.string.groups_title)) },
         actions = {
+          TextButton(onClick = onCreateGroup) {
+            Text(stringResource(R.string.create_group), maxLines = 1)
+          }
           IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
             if (state.isRefreshing) {
               CircularProgressIndicator(
@@ -106,6 +120,10 @@ fun GroupsListScreen(
   ) { contentPadding ->
     GroupsListContent(
       state = state,
+      onOpenGroup = onOpenGroup,
+      onStar = onStar,
+      onArchive = onArchive,
+      onForget = onForget,
       modifier = Modifier.padding(contentPadding),
     )
   }
@@ -113,6 +131,10 @@ fun GroupsListScreen(
   if (isAddDialogVisible) {
     AddGroupUrlDialog(
       onDismiss = { isAddDialogVisible = false },
+      onScan = {
+        isAddDialogVisible = false
+        onScanGroup()
+      },
       onSubmit = { url ->
         isAddDialogVisible = false
         onAddGroupUrl(url)
@@ -124,6 +146,10 @@ fun GroupsListScreen(
 @Composable
 private fun GroupsListContent(
   state: GroupsListUiState,
+  onOpenGroup: (GroupListItem) -> Unit,
+  onStar: (GroupListItem) -> Unit,
+  onArchive: (GroupListItem) -> Unit,
+  onForget: (GroupListItem) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   when {
@@ -175,7 +201,7 @@ private fun GroupsListContent(
               )
             }
             items(rows, key = { it.id }) { group ->
-              GroupListRow(group)
+              GroupListRow(group, onOpenGroup, onStar, onArchive, onForget)
             }
           }
         }
@@ -192,29 +218,103 @@ private fun GroupsListContent(
 }
 
 @Composable
-private fun GroupListRow(group: GroupListItem) {
-  Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-    Text(group.name, style = MaterialTheme.typography.titleMedium)
-    if (group.participantCount != null || group.createdAt != null) {
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        group.participantCount?.let { count ->
-          Text(
-            pluralStringResource(R.plurals.groups_participants, count, count),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+private fun GroupListRow(
+  group: GroupListItem,
+  onOpen: (GroupListItem) -> Unit,
+  onStar: (GroupListItem) -> Unit,
+  onArchive: (GroupListItem) -> Unit,
+  onForget: (GroupListItem) -> Unit,
+) {
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  var confirmForget by rememberSaveable { mutableStateOf(false) }
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(
+      Modifier.weight(1f).clickable { onOpen(group) }.padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+      Text(group.name, style = MaterialTheme.typography.titleMedium)
+      if (group.participantCount != null || group.createdAt != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          group.participantCount?.let { count ->
+            Text(
+              pluralStringResource(R.plurals.groups_participants, count, count),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          group.createdAt?.let { date ->
+            Text(
+              stringResource(R.string.groups_created, date),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
-        group.createdAt?.let { date ->
-          Text(
-            stringResource(R.string.groups_created, date),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+      }
+    }
+    Box {
+      TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.groups_actions)) }
+      DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenuItem(
+          text = {
+            Text(
+              stringResource(
+                if (group.section == GroupListSection.STARRED) R.string.groups_unstar
+                else R.string.groups_star
+              )
+            )
+          },
+          onClick = {
+            expanded = false
+            onStar(group)
+          },
+        )
+        DropdownMenuItem(
+          text = {
+            Text(
+              stringResource(
+                if (group.section == GroupListSection.ARCHIVED) R.string.groups_unarchive
+                else R.string.groups_archive
+              )
+            )
+          },
+          onClick = {
+            expanded = false
+            onArchive(group)
+          },
+        )
+        DropdownMenuItem(
+          text = { Text(stringResource(R.string.groups_forget)) },
+          onClick = {
+            expanded = false
+            confirmForget = true
+          },
+        )
       }
     }
   }
   HorizontalDivider()
+  if (confirmForget) {
+    AlertDialog(
+      onDismissRequest = { confirmForget = false },
+      title = { Text(stringResource(R.string.groups_forget)) },
+      text = { Text(stringResource(R.string.groups_forget_warning)) },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            confirmForget = false
+            onForget(group)
+          }
+        ) {
+          Text(stringResource(R.string.groups_forget))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmForget = false }) {
+          Text(stringResource(R.string.groups_cancel))
+        }
+      },
+    )
+  }
 }
 
 @Composable
@@ -228,6 +328,7 @@ private fun GroupListSection.titleResource(): Int =
 @Composable
 private fun AddGroupUrlDialog(
   onDismiss: () -> Unit,
+  onScan: () -> Unit,
   onSubmit: (String) -> Unit,
 ) {
   var url by rememberSaveable { mutableStateOf("") }
@@ -235,13 +336,16 @@ private fun AddGroupUrlDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.groups_add_url_title)) },
     text = {
-      OutlinedTextField(
-        value = url,
-        onValueChange = { url = it },
-        label = { Text(stringResource(R.string.groups_url_label)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      Column {
+        OutlinedTextField(
+          value = url,
+          onValueChange = { url = it },
+          label = { Text(stringResource(R.string.groups_url_label)) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(onClick = onScan) { Text(stringResource(R.string.qr_title)) }
+      }
     },
     confirmButton = {
       TextButton(onClick = { onSubmit(url.trim()) }, enabled = url.isNotBlank()) {
@@ -262,6 +366,12 @@ private fun GroupsListScreenPreview() {
       state = GroupsListUiState(),
       onRefresh = {},
       onAddGroupUrl = {},
+      onCreateGroup = {},
+      onScanGroup = {},
+      onOpenGroup = {},
+      onStar = {},
+      onArchive = {},
+      onForget = {},
     )
   }
 }

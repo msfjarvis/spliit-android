@@ -6,11 +6,56 @@
  */
 package dev.msfjarvis.android.template.storage
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class RememberedGroupsStoreTest {
+  @TempDir lateinit var directory: File
+
+  @Test
+  fun `updates affect only the selected instance and never star and archive together`() =
+    runBlocking {
+      val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+      try {
+        val dataStore =
+          PreferenceDataStoreFactory.create(
+            scope = scope,
+            produceFile = { File(directory, "groups.preferences_pb") },
+          )
+        val store = RememberedGroupsStore(dataStore)
+        val first = RememberedGroup("https://one.example", "group", "First")
+        val second = RememberedGroup("https://two.example", "group", "Second")
+        store.add(first)
+        store.add(second)
+        store.setStarred(first.instanceUrl, first.groupId, true)
+        assertEquals(listOf(first.copy(isStarred = true), second), store.list())
+        store.setArchived(first.instanceUrl, first.groupId, true)
+        assertEquals(listOf(first.copy(isArchived = true), second), store.list())
+        store.forget(first.instanceUrl, first.groupId)
+        assertEquals(listOf(second), store.list())
+      } finally {
+        scope.cancel()
+      }
+    }
+
+  @Test
+  fun `old saved rows without flags remain readable`() {
+    val decoded =
+      RememberedGroupsCodec.decode(
+        """[{"instanceUrl":"https://spliit.app","groupId":"abc","name":"Home"}]"""
+      )
+    assertEquals(listOf(RememberedGroup("https://spliit.app", "abc", "Home")), decoded)
+  }
+
   @Test
   fun `codec preserves instance URL group ID and saved name`() {
     val groups =

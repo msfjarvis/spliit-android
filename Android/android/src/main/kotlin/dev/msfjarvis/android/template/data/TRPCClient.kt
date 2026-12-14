@@ -10,6 +10,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -21,6 +26,31 @@ data class GroupSummary(
   val createdAt: String,
   val participantCount: Int,
 )
+
+internal fun decodeGroupSummaries(body: String): List<GroupSummary> {
+  val root = Json.parseToJsonElement(body).jsonObject
+  val groups =
+    root
+      .getValue("result")
+      .jsonObject
+      .getValue("data")
+      .jsonObject
+      .getValue("json")
+      .jsonObject
+      .getValue("groups")
+      .jsonArray
+  return groups.map { element ->
+    val group = element.jsonObject
+    GroupSummary(
+      id = group.getValue("id").jsonPrimitive.content,
+      name = group.getValue("name").jsonPrimitive.content,
+      currency = group.getValue("currency").jsonPrimitive.content,
+      createdAt = group.getValue("createdAt").jsonPrimitive.content,
+      participantCount =
+        group.getValue("_count").jsonObject.getValue("participants").jsonPrimitive.int,
+    )
+  }
+}
 
 sealed class TRPCClientException(message: String, cause: Throwable? = null) :
   Exception(message, cause) {
@@ -95,22 +125,7 @@ class TRPCClient(baseUrl: String) {
           .orEmpty()
       if (status !in 200..299) throw serverFailure(status, body)
       return try {
-        val result =
-          JSONObject(body)
-            .getJSONObject("result")
-            .getJSONObject("data")
-            .getJSONObject("json")
-            .getJSONArray("groups")
-        List(result.length()) { index ->
-          val group = result.getJSONObject(index)
-          GroupSummary(
-            id = group.getString("id"),
-            name = group.getString("name"),
-            currency = group.getString("currency"),
-            createdAt = group.getString("createdAt"),
-            participantCount = group.getJSONObject("_count").getInt("participants"),
-          )
-        }
+        decodeGroupSummaries(body)
       } catch (e: Exception) {
         throw TRPCClientException.Decoding(e)
       }

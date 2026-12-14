@@ -13,6 +13,7 @@ import dev.msfjarvis.android.template.data.TRPCClient
 import dev.msfjarvis.android.template.storage.RememberedGroup
 import dev.msfjarvis.android.template.storage.RememberedGroupsStore
 import dev.msfjarvis.android.template.ui.GroupListItem
+import dev.msfjarvis.android.template.ui.GroupListSection
 import dev.msfjarvis.android.template.ui.GroupsListUiState
 import java.net.URI
 import kotlinx.coroutines.CancellationException
@@ -59,6 +60,8 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
                   summaries[instance to group.id] =
                     GroupListItem(
                       id = "$instance|${group.id}",
+                      instanceUrl = instance,
+                      groupId = group.id,
                       name = group.name,
                       participantCount = group.participantCount,
                     )
@@ -73,7 +76,9 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
               groups =
                 saved.map { group ->
-                  summaries[group.instanceUrl to group.groupId] ?: group.toRow()
+                  (summaries[group.instanceUrl to group.groupId] ?: group.toRow()).copy(
+                    section = group.section()
+                  )
                 },
               errorMessage = if (failed) message(R.string.groups_load_error) else null,
             )
@@ -126,9 +131,55 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  suspend fun rememberCreated(instance: String, id: String, name: String) {
+    operations.withLock {
+      store.add(RememberedGroup(instanceUrl = instance, groupId = id, name = name))
+      refresh()
+    }
+  }
+
+  fun star(group: GroupListItem) = changeGroup {
+    store.setStarred(group.instanceUrl, group.groupId, group.section != GroupListSection.STARRED)
+  }
+
+  fun archive(group: GroupListItem) = changeGroup {
+    store.setArchived(group.instanceUrl, group.groupId, group.section != GroupListSection.ARCHIVED)
+  }
+
+  fun forget(group: GroupListItem) = changeGroup { store.forget(group.instanceUrl, group.groupId) }
+
+  private fun changeGroup(action: suspend () -> Unit) {
+    viewModelScope.launch {
+      operations.withLock {
+        try {
+          action()
+          refresh()
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (_: Exception) {
+          mutableState.update { it.copy(errorMessage = message(R.string.groups_storage_error)) }
+        }
+      }
+    }
+  }
+
   private fun message(id: Int) = getApplication<Application>().getString(id)
 
-  private fun RememberedGroup.toRow() = GroupListItem(id = "$instanceUrl|$groupId", name = name)
+  private fun RememberedGroup.toRow() =
+    GroupListItem(
+      id = "$instanceUrl|$groupId",
+      instanceUrl = instanceUrl,
+      groupId = groupId,
+      name = name,
+      section = section(),
+    )
+
+  private fun RememberedGroup.section() =
+    when {
+      isArchived -> GroupListSection.ARCHIVED
+      isStarred -> GroupListSection.STARRED
+      else -> GroupListSection.RECENT
+    }
 }
 
 internal fun parseLink(input: String): Pair<String, String>? {

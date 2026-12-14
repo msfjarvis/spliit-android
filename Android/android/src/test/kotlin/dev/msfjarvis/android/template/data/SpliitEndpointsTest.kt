@@ -11,6 +11,16 @@ import org.junit.jupiter.api.Test
 
 class SpliitEndpointsTest {
   @Test
+  fun `decodes a recorded group list response without superjson annotations`() {
+    val body = checkNotNull(javaClass.getResource("/fixtures/groups-list.json")).readText()
+    val groups = decodeGroupSummaries(body)
+    assertEquals(3, groups.size)
+    val lisbon = groups.single { it.name == "Weekend in Lisbon" }
+    assertEquals(3, lisbon.participantCount)
+    assertEquals("€", lisbon.currency)
+  }
+
+  @Test
   fun groupsListUsesTRPCSuperJsonEnvelope() {
     assertEquals(
       """{"json":{"groupIds":["abc","two\"ids"]}}""",

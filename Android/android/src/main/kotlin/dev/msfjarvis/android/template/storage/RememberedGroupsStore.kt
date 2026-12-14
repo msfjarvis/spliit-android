@@ -29,6 +29,8 @@ data class RememberedGroup(
   val instanceUrl: String,
   val groupId: String,
   val name: String,
+  val isStarred: Boolean = false,
+  val isArchived: Boolean = false,
 )
 
 private val Context.rememberedGroupsDataStore: DataStore<Preferences> by
@@ -65,6 +67,45 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
     return updated
   }
 
+  /** Mutations retain all other rows and cannot star and archive the same group. */
+  suspend fun setStarred(instanceUrl: String, groupId: String, starred: Boolean) {
+    mutate(instanceUrl, groupId) {
+      it.copy(isStarred = starred, isArchived = if (starred) false else it.isArchived)
+    }
+  }
+
+  suspend fun setArchived(instanceUrl: String, groupId: String, archived: Boolean) {
+    mutate(instanceUrl, groupId) {
+      it.copy(isArchived = archived, isStarred = if (archived) false else it.isStarred)
+    }
+  }
+
+  suspend fun forget(instanceUrl: String, groupId: String) {
+    dataStore.edit { preferences ->
+      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      preferences[GROUPS_KEY] =
+        RememberedGroupsCodec.encode(
+          groups.filterNot { it.instanceUrl == instanceUrl && it.groupId == groupId }
+        )
+    }
+  }
+
+  private suspend fun mutate(
+    instanceUrl: String,
+    groupId: String,
+    transform: (RememberedGroup) -> RememberedGroup,
+  ) {
+    dataStore.edit { preferences ->
+      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      preferences[GROUPS_KEY] =
+        RememberedGroupsCodec.encode(
+          groups.map {
+            if (it.instanceUrl == instanceUrl && it.groupId == groupId) transform(it) else it
+          }
+        )
+    }
+  }
+
   /** Returns the saved groups in insertion order. Read and decode failures are propagated. */
   suspend fun list(): List<RememberedGroup> =
     dataStore.data.first()[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
@@ -97,6 +138,8 @@ internal object RememberedGroupsCodec {
               put("instanceUrl", JsonPrimitive(group.instanceUrl))
               put("groupId", JsonPrimitive(group.groupId))
               put("name", JsonPrimitive(group.name))
+              put("isStarred", JsonPrimitive(group.isStarred))
+              put("isArchived", JsonPrimitive(group.isArchived))
             }
           )
         }
@@ -112,6 +155,8 @@ internal object RememberedGroupsCodec {
       instanceUrl = fields.getValue("instanceUrl").jsonPrimitive.content,
       groupId = fields.getValue("groupId").jsonPrimitive.content,
       name = fields.getValue("name").jsonPrimitive.content,
+      isStarred = fields["isStarred"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
+      isArchived = fields["isArchived"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
     )
   }
 }

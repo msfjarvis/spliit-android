@@ -1,0 +1,115 @@
+/*
+ * Copyright © Harsh Shandilya.
+ * Use of this source code is governed by an MIT-style
+ * license that can be found in the LICENSE file or at
+ * https://opensource.org/licenses/MIT.
+ */
+package dev.msfjarvis.android.template.balances
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.msfjarvis.android.template.detail.GroupDetail
+import dev.msfjarvis.android.template.detail.GroupDetailApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class FinanceScreenState(
+  val group: GroupDetail? = null,
+  val finance: GroupFinanceUiState =
+    GroupFinanceUiState(isLoadingBalances = true, isLoadingStats = true),
+)
+
+class GroupFinanceViewModel(
+  private val instance: String,
+  private val groupId: String,
+  private val errorMessage: String,
+) : ViewModel() {
+  private val mutableState = MutableStateFlow(FinanceScreenState())
+  val state = mutableState.asStateFlow()
+
+  init {
+    refresh()
+  }
+
+  fun refresh() {
+    viewModelScope.launch {
+      mutableState.update {
+        it.copy(
+          finance =
+            it.finance.copy(
+              isLoadingBalances = true,
+              isLoadingStats = true,
+              balancesError = null,
+              statsError = null,
+            )
+        )
+      }
+      try {
+        val group =
+          withContext(Dispatchers.IO) { GroupDetailApi(instance).groupDetails(groupId).group }
+        mutableState.update { it.copy(group = group) }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        mutableState.update {
+          it.copy(
+            finance =
+              it.finance.copy(
+                isLoadingBalances = false,
+                isLoadingStats = false,
+                balancesError = errorMessage,
+                statsError = errorMessage,
+              )
+          )
+        }
+        return@launch
+      }
+      val repository = GroupFinanceRepository(instance)
+      try {
+        val balances = withContext(Dispatchers.IO) { repository.balances(groupId) }
+        mutableState.update {
+          it.copy(finance = it.finance.copy(balances = balances, isLoadingBalances = false))
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        mutableState.update {
+          it.copy(
+            finance = it.finance.copy(balancesError = errorMessage, isLoadingBalances = false)
+          )
+        }
+      }
+      try {
+        val stats = withContext(Dispatchers.IO) { repository.stats(groupId) }
+        mutableState.update {
+          it.copy(
+            finance =
+              it.finance.copy(stats = stats, statsUnavailable = false, isLoadingStats = false)
+          )
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (error: GroupFinanceServerException) {
+        mutableState.update {
+          it.copy(
+            finance =
+              it.finance.copy(
+                statsUnavailable = error.isUnknownProcedure,
+                statsError = if (error.isUnknownProcedure) null else errorMessage,
+                isLoadingStats = false,
+              )
+          )
+        }
+      } catch (_: Exception) {
+        mutableState.update {
+          it.copy(finance = it.finance.copy(statsError = errorMessage, isLoadingStats = false))
+        }
+      }
+    }
+  }
+}

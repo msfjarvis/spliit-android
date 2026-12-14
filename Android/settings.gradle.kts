@@ -64,7 +64,12 @@ dependencyResolutionManagement {
       content {
         includeGroupAndSubgroups("androidx")
         includeGroupAndSubgroups("com.android")
-        includeGroup("com.google.android.gms")
+        includeGroupAndSubgroups("com.google.android.gms")
+        includeGroupAndSubgroups("com.google.mlkit")
+        includeGroupAndSubgroups("com.google.android.odml")
+        includeGroupAndSubgroups("com.google.android.datatransport")
+        includeGroupAndSubgroups("com.google.firebase")
+        includeGroupAndSubgroups("com.google.android.libraries")
         includeModule("com.google.android.material", "material")
         includeGroup("com.google.testing.platform")
       }
