@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -24,6 +26,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -146,7 +150,11 @@ fun ExpenseFormScreen(
     topBar = {
       TopAppBar(
         title = { Text(strings.title) },
-        navigationIcon = { TextButton(onClick = onCancel) { Text(strings.cancel) } },
+        navigationIcon = {
+          IconButton(onClick = onCancel) {
+            Icon(Icons.Filled.Close, contentDescription = strings.cancel)
+          }
+        },
         actions = {
           Button(
             enabled = !isSubmitting && !invalidCurrency,

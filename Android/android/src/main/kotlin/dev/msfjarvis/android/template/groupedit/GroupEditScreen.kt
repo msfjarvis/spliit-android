@@ -16,10 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -123,7 +128,16 @@ fun GroupEditScreen(
   }
   Scaffold(
     modifier = modifier,
-    topBar = { TopAppBar(title = { Text(stringResource(strings.title)) }) },
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(strings.title)) },
+        navigationIcon = {
+          IconButton(onClick = onCancel, enabled = !state.isSaving) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(strings.cancel))
+          }
+        },
+      )
+    },
   ) { contentPadding ->
     LazyColumn(
       modifier = Modifier.fillMaxSize().padding(contentPadding),
@@ -284,8 +298,8 @@ private fun ParticipantRow(
         isError = problem != null,
       )
       Spacer(Modifier.size(8.dp))
-      TextButton(onClick = onRemove, enabled = !state.isSaving) {
-        Text(stringResource(strings.removeParticipant), maxLines = 1)
+      IconButton(onClick = onRemove, enabled = !state.isSaving) {
+        Icon(Icons.Filled.Clear, contentDescription = stringResource(strings.removeParticipant))
       }
     }
     HorizontalDivider(modifier = Modifier.padding(top = 8.dp))

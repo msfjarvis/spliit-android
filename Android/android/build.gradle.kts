@@ -23,6 +23,7 @@ dependencies {
   implementation(libs.androidx.camera.view)
   implementation(libs.mlkit.barcode)
   implementation(libs.mlkit.text)
+  implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.datastore.preferences)

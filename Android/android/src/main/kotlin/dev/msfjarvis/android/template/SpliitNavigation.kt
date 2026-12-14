@@ -12,8 +12,12 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -186,7 +190,12 @@ private fun ActivityRouteScreen(route: ActivityRoute, onBack: () -> Unit) {
       TopAppBar(
         title = { Text(stringResource(R.string.finance_activity)) },
         navigationIcon = {
-          TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
+          IconButton(onClick = onBack) {
+            Icon(
+              Icons.AutoMirrored.Filled.ArrowBack,
+              contentDescription = stringResource(R.string.common_back),
+            )
+          }
         },
       )
     }
@@ -240,7 +249,12 @@ private fun FinanceRouteScreen(route: FinanceRoute, groups: GroupsViewModel, onB
       TopAppBar(
         title = { Text(if (route.totals) labels.group else labels.balances) },
         navigationIcon = {
-          TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
+          IconButton(onClick = onBack) {
+            Icon(
+              Icons.AutoMirrored.Filled.ArrowBack,
+              contentDescription = stringResource(R.string.common_back),
+            )
+          }
         },
       )
     }
@@ -286,6 +300,7 @@ private fun expenseDetailLabels(): ExpenseDetailStrings {
     splitMode = stringResource(R.string.expense_split),
     documents = stringResource(R.string.expense_documents),
     edit = stringResource(R.string.expense_edit),
+    back = stringResource(R.string.common_back),
     delete = stringResource(R.string.expense_delete),
     deleting = stringResource(R.string.expense_deleting),
     deleteTitle = stringResource(R.string.expense_delete_title),
@@ -642,8 +657,11 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                 TopAppBar(
                   title = { Text(stringResource(R.string.search_title)) },
                   navigationIcon = {
-                    TextButton(onClick = { backStack.removeLastOrNull() }) {
-                      Text(stringResource(R.string.common_back))
+                    IconButton(onClick = { backStack.removeLastOrNull() }) {
+                      Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.common_back),
+                      )
                     }
                   },
                 )

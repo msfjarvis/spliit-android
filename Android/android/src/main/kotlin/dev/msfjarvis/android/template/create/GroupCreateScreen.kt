@@ -16,10 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -116,7 +120,7 @@ fun GroupCreateScreen(
         title = { Text(stringResource(strings.title)) },
         navigationIcon = {
           IconButton(onClick = onCancel) {
-            Text(stringResource(strings.cancel))
+            Icon(Icons.Filled.Close, contentDescription = stringResource(strings.cancel))
           }
         },
       )
@@ -210,11 +214,14 @@ fun GroupCreateScreen(
             isError = participantProblem != null,
           )
           Spacer(Modifier.size(8.dp))
-          TextButton(
+          IconButton(
             onClick = { onRemoveParticipant(participant.id) },
             enabled = !state.isSubmitting,
           ) {
-            Text(stringResource(strings.removeParticipant))
+            Icon(
+              Icons.Filled.Clear,
+              contentDescription = stringResource(strings.removeParticipant),
+            )
           }
         }
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))

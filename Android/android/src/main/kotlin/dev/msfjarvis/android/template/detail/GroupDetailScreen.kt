@@ -18,10 +18,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -71,6 +80,7 @@ data class GroupDetailStrings(
   val editGroup: String = "Edit group",
   val share: String = "Share",
   val search: String = "Search",
+  val back: String = "Back",
 )
 
 /**
@@ -102,12 +112,24 @@ fun GroupDetailScreen(
         title = {
           Text(state.group?.name ?: strings.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        navigationIcon = { IconButton(onClick = onBack) { Text("‹") } },
+        navigationIcon = {
+          IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
+          }
+        },
         actions = {
+          if (onSearch != null)
+            IconButton(onClick = onSearch) {
+              Icon(Icons.Filled.Search, contentDescription = strings.search)
+            }
+          if (onShare != null)
+            IconButton(onClick = onShare) {
+              Icon(Icons.Filled.Share, contentDescription = strings.share)
+            }
           IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
             if (state.isRefreshing)
               CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text(strings.refresh)
+            else Icon(Icons.Filled.Refresh, contentDescription = strings.refresh)
           }
         },
       )
@@ -115,7 +137,7 @@ fun GroupDetailScreen(
     floatingActionButton = {
       if (state.group != null && onAddExpense != null)
         FloatingActionButton(onClick = onAddExpense) {
-          Text(strings.addExpense)
+          Icon(Icons.Filled.Add, contentDescription = strings.addExpense)
         }
     },
   ) { padding ->
@@ -160,18 +182,16 @@ fun GroupDetailScreen(
           }
           item(key = "group-information") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-              if (onSearch != null)
-                androidx.compose.material3.TextButton(onClick = onSearch) { Text(strings.search) }
-              if (onShare != null)
-                androidx.compose.material3.TextButton(onClick = onShare) { Text(strings.share) }
-              if (onEditGroup != null)
-                androidx.compose.material3.TextButton(onClick = onEditGroup) {
-                  Text(strings.editGroup)
-                }
-              if (onIdentity != null)
-                androidx.compose.material3.TextButton(onClick = onIdentity) {
-                  Text(strings.identity)
-                }
+              Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onIdentity != null)
+                  IconButton(onClick = onIdentity) {
+                    Icon(Icons.Filled.Person, contentDescription = strings.identity)
+                  }
+                if (onEditGroup != null)
+                  IconButton(onClick = onEditGroup) {
+                    Icon(Icons.Filled.Edit, contentDescription = strings.editGroup)
+                  }
+              }
               group.information?.takeIf(String::isNotBlank)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.size(12.dp))

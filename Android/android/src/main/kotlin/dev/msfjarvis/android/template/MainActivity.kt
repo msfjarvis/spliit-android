@@ -11,14 +11,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
+import dev.msfjarvis.android.template.ui.theme.SpliitTheme
 
 class MainActivity : ComponentActivity() {
   private var incomingLink by mutableStateOf<String?>(null)
@@ -30,10 +26,7 @@ class MainActivity : ComponentActivity() {
       else intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
     enableEdgeToEdge()
     setContent {
-      val colors =
-        if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF10B981))
-        else lightColorScheme(primary = Color(0xFF059669))
-      MaterialTheme(colorScheme = colors) {
+      SpliitTheme {
         SpliitNavigation(incomingLink) { handled ->
           if (incomingLink == handled) incomingLink = null
         }

@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -25,6 +30,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -97,12 +103,6 @@ fun GroupsListScreen(
       TopAppBar(
         title = { Text(stringResource(R.string.groups_title)) },
         actions = {
-          TextButton(onClick = onSettings) {
-            Text(stringResource(R.string.settings_title), maxLines = 1)
-          }
-          TextButton(onClick = onCreateGroup) {
-            Text(stringResource(R.string.create_group), maxLines = 1)
-          }
           IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
             if (state.isRefreshing) {
               CircularProgressIndicator(
@@ -110,15 +110,24 @@ fun GroupsListScreen(
                 strokeWidth = 2.dp,
               )
             } else {
-              Text(stringResource(R.string.groups_refresh))
+              Icon(
+                Icons.Filled.Refresh,
+                contentDescription = stringResource(R.string.groups_refresh),
+              )
             }
+          }
+          IconButton(onClick = onSettings) {
+            Icon(
+              Icons.Filled.Settings,
+              contentDescription = stringResource(R.string.settings_title),
+            )
           }
         },
       )
     },
     floatingActionButton = {
       FloatingActionButton(onClick = { isAddDialogVisible = true }) {
-        Text(stringResource(R.string.groups_add_url))
+        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.groups_add_url))
       }
     },
   ) { contentPadding ->
@@ -138,6 +147,10 @@ fun GroupsListScreen(
       onScan = {
         isAddDialogVisible = false
         onScanGroup()
+      },
+      onCreate = {
+        isAddDialogVisible = false
+        onCreateGroup()
       },
       onSubmit = { url ->
         isAddDialogVisible = false
@@ -256,7 +269,9 @@ private fun GroupListRow(
       }
     }
     Box {
-      TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.groups_actions)) }
+      IconButton(onClick = { expanded = true }) {
+        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.groups_actions))
+      }
       DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
         DropdownMenuItem(
           text = {
@@ -333,6 +348,7 @@ private fun GroupListSection.titleResource(): Int =
 private fun AddGroupUrlDialog(
   onDismiss: () -> Unit,
   onScan: () -> Unit,
+  onCreate: () -> Unit,
   onSubmit: (String) -> Unit,
 ) {
   var url by rememberSaveable { mutableStateOf("") }
@@ -349,6 +365,7 @@ private fun AddGroupUrlDialog(
           modifier = Modifier.fillMaxWidth(),
         )
         TextButton(onClick = onScan) { Text(stringResource(R.string.qr_title)) }
+        TextButton(onClick = onCreate) { Text(stringResource(R.string.create_group)) }
       }
     },
     confirmButton = {

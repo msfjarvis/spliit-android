@@ -23,9 +23,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +57,10 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val CAMERA_INITIALIZATION_TIMEOUT_MILLIS = 6_000L
 
 /** Resource IDs and localized dynamic copy supplied by the integrating navigation host. */
 data class ScanGroupQrStrings(
@@ -143,7 +151,9 @@ fun ScanGroupQrScreen(
       TopAppBar(
         title = { Text(stringResource(strings.title)) },
         navigationIcon = {
-          IconButton(onClick = onBack) { Text(stringResource(strings.cancel)) }
+          IconButton(onClick = onBack) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(strings.cancel))
+          }
         },
       )
     },
@@ -240,12 +250,22 @@ private fun GroupQrCamera(
     PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
   }
 
+  val cameraScope = rememberCoroutineScope()
   DisposableEffect(lifecycleOwner, scanner, analysisExecutor) {
     val providerFuture = ProcessCameraProvider.getInstance(context)
     var provider: ProcessCameraProvider? = null
+    val bound = AtomicBoolean(false)
+    // CameraX retries a failing provider initialization internally and never reports it, so an
+    // emulator or a phone with no usable camera would sit on the viewfinder forever.
+    val fallback = cameraScope.launch {
+      delay(CAMERA_INITIALIZATION_TIMEOUT_MILLIS)
+      if (!bound.get()) currentOnCameraUnavailable()
+    }
     val listener = Runnable {
       try {
         provider = providerFuture.get()
+        bound.set(true)
+        fallback.cancel()
         val preview =
           Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
         val analysis =
@@ -283,11 +303,13 @@ private fun GroupQrCamera(
           analysis,
         )
       } catch (_: Exception) {
+        fallback.cancel()
         currentOnCameraUnavailable()
       }
     }
     providerFuture.addListener(listener, ContextCompat.getMainExecutor(context))
     onDispose {
+      fallback.cancel()
       provider?.unbindAll()
       scanner.close()
       analysisExecutor.shutdown()
