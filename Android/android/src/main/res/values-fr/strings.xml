@@ -130,6 +130,8 @@
   <string name="expense_saving">Enregistrement…</string>
   <string name="expense_save_error">Impossible d’enregistrer la dépense. Réessayez.</string>
   <string name="expense_amount_missing">Saisissez un montant.</string>
+  <string name="expense_rate_missing">Saisissez un taux de change.</string>
+  <string name="expense_rate_positive">Le taux de change doit être supérieur à zéro.</string>
   <string name="expense_number_invalid">Nombre invalide.</string>
   <string name="expense_zero">Le montant ne peut pas être nul.</string>
   <string name="expense_too_large">Le montant doit être inférieur à 10 000 000.</string>

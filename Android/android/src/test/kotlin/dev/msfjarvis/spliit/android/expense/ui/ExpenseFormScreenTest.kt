@@ -8,6 +8,7 @@ package dev.msfjarvis.spliit.android.expense.ui
 
 import dev.msfjarvis.spliit.android.domain.SplitMode
 import dev.msfjarvis.spliit.android.domain.expense.ExpenseFormDraft
+import dev.msfjarvis.spliit.android.domain.expense.ExpenseFormProblem
 import dev.msfjarvis.spliit.android.domain.expense.ParticipantShareDraft
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -20,6 +21,62 @@ class ExpenseFormScreenTest {
     assertEquals(false, canSubmitExpense(uploadPending = true, receiptScanPending = false))
     assertEquals(false, canSubmitExpense(uploadPending = true, receiptScanPending = true))
     assertEquals(true, canSubmitExpense(uploadPending = false, receiptScanPending = false))
+  }
+
+  @Test
+  fun validationProblemsAreAssociatedWithTheirEditableAmountFields() {
+    assertEquals(true, isAmountProblem(ExpenseFormProblem.AmountMissing))
+    assertEquals(true, isAmountProblem(ExpenseFormProblem.AmountNotANumber))
+    assertEquals(true, isAmountProblem(ExpenseFormProblem.AmountZero))
+    assertEquals(true, isAmountProblem(ExpenseFormProblem.AmountTooLarge))
+    assertEquals(false, isAmountProblem(ExpenseFormProblem.OriginalAmountMissing))
+
+    assertEquals(true, isOriginalAmountProblem(ExpenseFormProblem.OriginalAmountMissing))
+    assertEquals(true, isOriginalAmountProblem(ExpenseFormProblem.OriginalAmountNotANumber))
+    assertEquals(true, isOriginalAmountProblem(ExpenseFormProblem.OriginalAmountZero))
+    assertEquals(true, isOriginalAmountProblem(ExpenseFormProblem.OriginalAmountTooLarge))
+    assertEquals(false, isOriginalAmountProblem(ExpenseFormProblem.AmountMissing))
+
+    assertEquals(true, isConversionRateProblem(ExpenseFormProblem.ConversionRateMissing))
+    assertEquals(true, isConversionRateProblem(ExpenseFormProblem.ConversionRateNotANumber))
+    assertEquals(true, isConversionRateProblem(ExpenseFormProblem.ConversionRateNotPositive))
+    assertEquals(false, isConversionRateProblem(ExpenseFormProblem.AmountMissing))
+  }
+
+  @Test
+  fun convertedAmountProblemsWaitUntilBothSourceFieldsAreValid() {
+    assertEquals(
+      false,
+      shouldShowAmountProblem(
+        conversionRequired = true,
+        originalAmountProblem = ExpenseFormProblem.OriginalAmountZero,
+        conversionRateProblem = null,
+      ),
+    )
+    assertEquals(
+      false,
+      shouldShowAmountProblem(
+        conversionRequired = true,
+        originalAmountProblem = null,
+        conversionRateProblem = ExpenseFormProblem.ConversionRateNotPositive,
+      ),
+    )
+    assertEquals(
+      true,
+      shouldShowAmountProblem(
+        conversionRequired = true,
+        originalAmountProblem = null,
+        conversionRateProblem = null,
+      ),
+    )
+    assertEquals(
+      true,
+      shouldShowAmountProblem(
+        conversionRequired = false,
+        originalAmountProblem = null,
+        conversionRateProblem = null,
+      ),
+    )
   }
 
   @Test

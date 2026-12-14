@@ -6,6 +6,7 @@
  */
 package dev.msfjarvis.spliit.android.expense.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,15 +21,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
@@ -49,9 +54,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.msfjarvis.spliit.android.R
 import dev.msfjarvis.spliit.android.domain.SplitMode
 import dev.msfjarvis.spliit.android.domain.expense.ExpenseFormDraft
 import dev.msfjarvis.spliit.android.domain.expense.ExpenseFormProblem
@@ -257,6 +265,15 @@ fun ExpenseFormScreen(
         )
         if (invalidCurrency) Text(strings.invalidCurrency, color = MaterialTheme.colorScheme.error)
       }
+      val amountProblem = draft.problems.firstOrNull(::isAmountProblem)
+      val originalAmountProblem = draft.problems.firstOrNull(::isOriginalAmountProblem)
+      val conversionRateProblem = draft.problems.firstOrNull(::isConversionRateProblem)
+      val showAmountProblem =
+        shouldShowAmountProblem(
+          conversionRequired = draft.conversionRequired,
+          originalAmountProblem = originalAmountProblem,
+          conversionRateProblem = conversionRateProblem,
+        )
       OutlinedTextField(
         value = if (draft.conversionRequired) draft.originalAmountText else draft.amountText,
         onValueChange = {
@@ -267,9 +284,19 @@ fun ExpenseFormScreen(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        isError = hasAttemptedSubmit && draft.problems.any(::isAmountProblem),
+        isError =
+          hasAttemptedSubmit &&
+            (if (draft.conversionRequired) originalAmountProblem != null
+            else amountProblem != null),
       )
-      if (draft.conversionRequired)
+      if (
+        hasAttemptedSubmit &&
+          (if (draft.conversionRequired) originalAmountProblem != null else amountProblem != null)
+      ) {
+        val fieldProblem = if (draft.conversionRequired) originalAmountProblem else amountProblem
+        fieldProblem?.let { problem(show = true, text = strings.messageFor(it)) }
+      }
+      if (draft.conversionRequired) {
         OutlinedTextField(
           value = draft.conversionRateText,
           onValueChange = { onDraftChange(draft.copy(conversionRateText = it)) },
@@ -277,37 +304,65 @@ fun ExpenseFormScreen(
           modifier = Modifier.fillMaxWidth(),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
           singleLine = true,
+          isError = hasAttemptedSubmit && conversionRateProblem != null,
         )
-      if (hasAttemptedSubmit)
-        draft.problems.firstOrNull(::isAmountProblem)?.let {
-          Text(
-            strings.messageFor(it),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
-          )
+        if (hasAttemptedSubmit) {
+          conversionRateProblem?.let {
+            val message =
+              when (it) {
+                ExpenseFormProblem.ConversionRateMissing ->
+                  stringResource(R.string.expense_rate_missing)
+                ExpenseFormProblem.ConversionRateNotPositive ->
+                  stringResource(R.string.expense_rate_positive)
+                else -> strings.messageFor(it)
+              }
+            problem(show = true, text = message)
+          }
+          if (showAmountProblem) {
+            amountProblem?.let { problem(show = true, text = strings.messageFor(it)) }
+          }
         }
-
-      additionalContent()
-      TextButton(onClick = { datePickerVisible = true }) {
-        Text(strings.datedLabel(strings.date, strings.dateLabel(expenseDate)), maxLines = 1)
       }
 
-      Column {
-        Text(strings.paidBy, style = MaterialTheme.typography.labelLarge)
-        val selectedPayer = draft.participants.firstOrNull { it.id == draft.paidById }
-        TextButton(
-          onClick = { payerMenuExpanded = true },
+      additionalContent()
+      OutlinedTextField(
+        value = strings.dateLabel(expenseDate),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(strings.date) },
+        modifier =
+          Modifier.fillMaxWidth().clickable(role = Role.Button) { datePickerVisible = true },
+        singleLine = true,
+        trailingIcon = {
+          IconButton(onClick = { datePickerVisible = true }) {
+            Icon(Icons.Filled.CalendarToday, contentDescription = strings.date)
+          }
+        },
+      )
+
+      val selectedPayer = draft.participants.firstOrNull { it.id == draft.paidById }
+      ExposedDropdownMenuBox(
+        expanded = payerMenuExpanded,
+        onExpandedChange = { payerMenuExpanded = it && draft.participants.isNotEmpty() },
+      ) {
+        OutlinedTextField(
+          value = selectedPayer?.name.orEmpty(),
+          onValueChange = {},
+          readOnly = true,
+          label = { Text(strings.paidBy) },
+          placeholder = { Text(strings.tapToChoose) },
           enabled = draft.participants.isNotEmpty(),
-        ) {
-          Text(
-            strings.datedLabel(
-              strings.paidBy,
-              selectedPayer?.name.orEmpty().ifEmpty { strings.tapToChoose },
-            ),
-            maxLines = 1,
-          )
-        }
-        DropdownMenu(
+          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = payerMenuExpanded) },
+          modifier =
+            Modifier.fillMaxWidth()
+              .menuAnchor(
+                ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                enabled = draft.participants.isNotEmpty(),
+              ),
+          singleLine = true,
+          isError = hasAttemptedSubmit && ExpenseFormProblem.PayerMissing in draft.problems,
+        )
+        ExposedDropdownMenu(
           expanded = payerMenuExpanded,
           onDismissRequest = { payerMenuExpanded = false },
         ) {
@@ -321,11 +376,11 @@ fun ExpenseFormScreen(
             )
           }
         }
-        problem(
-          hasAttemptedSubmit && ExpenseFormProblem.PayerMissing in draft.problems,
-          strings.payerMissing,
-        )
       }
+      problem(
+        hasAttemptedSubmit && ExpenseFormProblem.PayerMissing in draft.problems,
+        strings.payerMissing,
+      )
 
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -525,12 +580,35 @@ private fun problem(show: Boolean, text: String) {
     Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 }
 
-private fun isAmountProblem(problem: ExpenseFormProblem): Boolean =
+internal fun shouldShowAmountProblem(
+  conversionRequired: Boolean,
+  originalAmountProblem: ExpenseFormProblem?,
+  conversionRateProblem: ExpenseFormProblem?,
+): Boolean = !conversionRequired || (originalAmountProblem == null && conversionRateProblem == null)
+
+internal fun isAmountProblem(problem: ExpenseFormProblem): Boolean =
   when (problem) {
     ExpenseFormProblem.AmountMissing,
     ExpenseFormProblem.AmountNotANumber,
     ExpenseFormProblem.AmountZero,
     ExpenseFormProblem.AmountTooLarge -> true
+    else -> false
+  }
+
+internal fun isOriginalAmountProblem(problem: ExpenseFormProblem): Boolean =
+  when (problem) {
+    ExpenseFormProblem.OriginalAmountMissing,
+    ExpenseFormProblem.OriginalAmountNotANumber,
+    ExpenseFormProblem.OriginalAmountZero,
+    ExpenseFormProblem.OriginalAmountTooLarge -> true
+    else -> false
+  }
+
+internal fun isConversionRateProblem(problem: ExpenseFormProblem): Boolean =
+  when (problem) {
+    ExpenseFormProblem.ConversionRateMissing,
+    ExpenseFormProblem.ConversionRateNotANumber,
+    ExpenseFormProblem.ConversionRateNotPositive -> true
     else -> false
   }
 
