@@ -151,6 +151,8 @@
   <string name="identity_nobody">Personne</string>
   <string name="identity_privacy">Choisissez qui vous êtes dans ce groupe. Votre choix reste sur cet appareil.</string>
   <string name="identity_shared">Choisissez personne si cet appareil est partagé ou si vous gérez le groupe pour d’autres personnes.</string>
+  <string name="identity_prompt_message">Choisissez votre nom pour attribuer les modifications que vous apportez à ce groupe.</string>
+  <string name="identity_not_now">Pas maintenant</string>
   <string name="expense_detail">Dépense</string>
   <string name="expense_category">Catégorie</string>
   <string name="expense_notes">Notes</string>
