@@ -13,6 +13,14 @@ import org.junit.jupiter.api.Test
 
 class GroupFormDraftTest {
   @Test
+  fun newGroupUsesDeviceCurrency() {
+    val french = newGroupDraft(java.util.Locale.FRANCE)
+    assertEquals("EUR", french.currencyCode)
+    assertEquals("€", french.currency)
+    assertEquals("JPY", newGroupDraft(java.util.Locale.JAPAN).currencyCode)
+  }
+
+  @Test
   fun validDraftProducesTrimmedValuesAndEmptyCodeForCustomCurrency() {
     val draft =
       GroupFormDraft(

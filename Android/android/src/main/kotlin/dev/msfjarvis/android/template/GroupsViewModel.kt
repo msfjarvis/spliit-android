@@ -16,6 +16,8 @@ import dev.msfjarvis.android.template.identity.decodeSelectionOrUnanswered
 import dev.msfjarvis.android.template.identity.encodeSelection
 import dev.msfjarvis.android.template.identity.participantId
 import dev.msfjarvis.android.template.identity.resolveAgainst
+import dev.msfjarvis.android.template.instances.DefaultInstanceSettings
+import dev.msfjarvis.android.template.instances.InstanceUrl
 import dev.msfjarvis.android.template.storage.RememberedGroup
 import dev.msfjarvis.android.template.storage.RememberedGroupsStore
 import dev.msfjarvis.android.template.ui.GroupListItem
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +37,7 @@ import kotlinx.coroutines.withContext
 
 class GroupsViewModel(application: Application) : AndroidViewModel(application) {
   private val store = RememberedGroupsStore.from(application)
+  private val settings = DefaultInstanceSettings.from(application)
   private val operations = Mutex()
   private val mutableState = MutableStateFlow(GroupsListUiState(isLoading = true))
   val state = mutableState.asStateFlow()
@@ -103,7 +107,16 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
   fun addGroup(text: String) {
     viewModelScope.launch {
       operations.withLock {
-        val link = parseLink(text)
+        val defaultInstance =
+          try {
+            settings.defaultInstanceUrl.first()
+          } catch (cancelled: CancellationException) {
+            throw cancelled
+          } catch (_: Exception) {
+            mutableState.update { it.copy(errorMessage = message(R.string.groups_storage_error)) }
+            return@launch
+          }
+        val link = parseLink(text, defaultInstance)
         if (link == null) {
           mutableState.update { it.copy(errorMessage = message(R.string.groups_invalid_link)) }
           return@launch
@@ -137,16 +150,17 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  suspend fun defaultInstance(): String = settings.defaultInstanceUrl.first()
+
+  suspend fun setDefaultInstance(instance: String) {
+    check(settings.setDefaultInstanceUrl(instance))
+  }
+
   suspend fun defaultSplit(
     instance: String,
     id: String,
     participantIds: Collection<String>,
-  ): DefaultSplit? =
-    store
-      .list()
-      .firstOrNull { it.instanceUrl == instance && it.groupId == id }
-      ?.defaultSplit
-      ?.validatedFor(participantIds)
+  ): DefaultSplit? = savedGroup(instance, id)?.defaultSplit?.validatedFor(participantIds)
 
   suspend fun saveDefaultSplit(instance: String, id: String, split: DefaultSplit) {
     store.setDefaultSplit(instance, id, split)
@@ -157,12 +171,7 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     id: String,
     participantIds: Collection<String>,
   ): ActiveParticipant? =
-    decodeSelectionOrUnanswered(
-        store
-          .list()
-          .firstOrNull { it.instanceUrl == instance && it.groupId == id }
-          ?.activeParticipant
-      )
+    decodeSelectionOrUnanswered(savedGroup(instance, id)?.activeParticipant)
       .resolveAgainst(participantIds)
 
   suspend fun actorId(instance: String, id: String, participantIds: Collection<String>): String? =
@@ -170,7 +179,7 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
 
   suspend fun renameGroup(instance: String, id: String, name: String) {
     operations.withLock {
-      val saved = store.list().firstOrNull { it.instanceUrl == instance && it.groupId == id }
+      val saved = savedGroup(instance, id)
       if (saved != null) store.update(saved.copy(name = name))
       refresh()
     }
@@ -180,12 +189,22 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     store.setActiveParticipant(instance, id, selection.encodeSelection())
   }
 
-  suspend fun rememberCreated(instance: String, id: String, name: String) {
-    operations.withLock {
+  /**
+   * Returns the canonical instance the group was saved under, which callers should navigate with.
+   */
+  suspend fun rememberCreated(instance: String, id: String, name: String): String {
+    return operations.withLock {
       store.add(RememberedGroup(instanceUrl = instance, groupId = id, name = name))
       refresh()
+      savedGroup(instance, id)?.instanceUrl ?: canonical(instance)
     }
   }
+
+  private suspend fun savedGroup(instance: String, id: String): RememberedGroup? =
+    store.list().firstOrNull { it.instanceUrl == canonical(instance) && it.groupId == id }
+
+  /** Two spellings of one server must not become two local rows with different answers. */
+  private fun canonical(instance: String): String = InstanceUrl.normalize(instance) ?: instance
 
   fun star(group: GroupListItem) = changeGroup {
     store.setStarred(group.instanceUrl, group.groupId, group.section != GroupListSection.STARRED)
@@ -231,11 +250,14 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     }
 }
 
-internal fun parseLink(input: String): Pair<String, String>? {
+internal fun parseLink(
+  input: String,
+  defaultInstance: String = "https://spliit.app/",
+): Pair<String, String>? {
   val text = input.trim()
   if (text.isEmpty()) return null
   if (!text.contains('/') && !text.contains(' ') && !text.contains(':'))
-    return "https://spliit.app" to text
+    return defaultInstance.trimEnd('/') to text
   val candidate = if (text.contains("://")) text else "https://$text"
   val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
   if (uri.scheme?.lowercase() != "https" || uri.host == null || uri.userInfo != null) return null

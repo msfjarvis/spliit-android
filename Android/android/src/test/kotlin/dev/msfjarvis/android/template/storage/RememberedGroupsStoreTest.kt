@@ -7,6 +7,8 @@
 package dev.msfjarvis.android.template.storage
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.spliit.domain.SplitMode
 import app.spliit.domain.defaultsplit.DefaultSplit
 import java.io.File
@@ -14,9 +16,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -34,8 +39,8 @@ class RememberedGroupsStoreTest {
             produceFile = { File(directory, "groups.preferences_pb") },
           )
         val store = RememberedGroupsStore(dataStore)
-        val first = RememberedGroup("https://one.example", "group", "First")
-        val second = RememberedGroup("https://two.example", "group", "Second")
+        val first = RememberedGroup("https://one.example/", "group", "First")
+        val second = RememberedGroup("https://two.example/", "group", "Second")
         store.add(first)
         store.add(second)
         store.setStarred(first.instanceUrl, first.groupId, true)
@@ -53,6 +58,92 @@ class RememberedGroupsStoreTest {
         scope.cancel()
       }
     }
+
+  @Test
+  fun `canonical instance identity prevents duplicates and powers all mutations`() = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+      val dataStore =
+        PreferenceDataStoreFactory.create(
+          scope = scope,
+          produceFile = { File(directory, "canonical.preferences_pb") },
+        )
+      val store = RememberedGroupsStore(dataStore)
+      val original = RememberedGroup("https://EXAMPLE.com:443/house", "abc", "Home")
+      assertTrue(store.add(original))
+      assertFalse(store.add(original.copy(instanceUrl = "https://example.com/house/")))
+      store.setDefaultSplit(
+        "https://EXAMPLE.com:443/house",
+        "abc",
+        DefaultSplit(SplitMode.BY_SHARES, mapOf("p1" to 100L)),
+      )
+      store.setStarred("https://example.com/house/", "abc", true)
+      assertEquals(
+        listOf(
+          original.copy(
+            instanceUrl = "https://example.com/house/",
+            isStarred = true,
+            defaultSplit = DefaultSplit(SplitMode.BY_SHARES, mapOf("p1" to 100L)),
+          )
+        ),
+        store.list(),
+      )
+    } finally {
+      scope.cancel()
+    }
+  }
+
+  @Test
+  fun `listing migrates duplicates and merges non-conflicting saved data`() = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+      val dataStore =
+        PreferenceDataStoreFactory.create(
+          scope = scope,
+          produceFile = { File(directory, "migration.preferences_pb") },
+        )
+      val store = RememberedGroupsStore(dataStore)
+      val rawKey = stringPreferencesKey("groups_json")
+      dataStore.edit { preferences ->
+        preferences[rawKey] =
+          RememberedGroupsCodec.encode(
+            listOf(
+              RememberedGroup(
+                "https://EXAMPLE.com:443/flat",
+                "abc",
+                "Home",
+                activeParticipant = "p1",
+              ),
+              RememberedGroup(
+                "https://example.com/flat/",
+                "abc",
+                "Renamed",
+                isArchived = true,
+                defaultSplit = DefaultSplit(SplitMode.EVENLY, null),
+              ),
+            )
+          )
+      }
+
+      assertEquals(
+        listOf(
+          RememberedGroup(
+            "https://example.com/flat/",
+            "abc",
+            "Home",
+            isArchived = true,
+            activeParticipant = "p1",
+            defaultSplit = DefaultSplit(SplitMode.EVENLY, null),
+          )
+        ),
+        store.list(),
+      )
+      assertFalse(store.add(RememberedGroup("https://EXAMPLE.com:443/flat", "abc", "Again")))
+      assertEquals(1, RememberedGroupsCodec.decode(dataStore.data.first()[rawKey]!!).size)
+    } finally {
+      scope.cancel()
+    }
+  }
 
   @Test
   fun `an unknown future split does not discard the group`() {

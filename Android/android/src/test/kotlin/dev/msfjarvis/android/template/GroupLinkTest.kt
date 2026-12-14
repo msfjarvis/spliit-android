@@ -16,6 +16,10 @@ class GroupLinkTest {
     assertEquals("https://spliit.app" to "abc", parseLink("abc"))
     assertEquals(
       "https://example.com/spliit" to "abc",
+      parseLink("abc", "https://example.com/spliit/"),
+    )
+    assertEquals(
+      "https://example.com/spliit" to "abc",
       parseLink("https://example.com/spliit/groups/abc/expenses?ref=share"),
     )
     assertEquals("https://example.com" to "abc", parseLink("example.com/groups/abc"))

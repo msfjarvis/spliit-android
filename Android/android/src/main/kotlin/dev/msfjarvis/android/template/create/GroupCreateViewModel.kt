@@ -40,12 +40,24 @@ data class GroupCreateUiState(
     get() = if (showValidation) draft.problems else emptyList()
 }
 
+internal fun newGroupDraft(
+  locale: java.util.Locale = java.util.Locale.getDefault()
+): GroupFormDraft {
+  val currency = runCatching { java.util.Currency.getInstance(locale) }.getOrNull()
+  return GroupFormDraft(
+    currency = currency?.getSymbol(locale) ?: "$",
+    currencyCode = currency?.currencyCode,
+  )
+}
+
 /** Owns editable group form data, validation and the create-mutation lifecycle. */
 class GroupCreateViewModel(
   application: Application,
   private val api: CreateGroupApi = HttpsCreateGroupApi(),
+  defaultInstanceUrl: String = "https://spliit.app/",
 ) : AndroidViewModel(application) {
-  private val mutableState = MutableStateFlow(GroupCreateUiState())
+  private val mutableState =
+    MutableStateFlow(GroupCreateUiState(draft = newGroupDraft(), instanceUrl = defaultInstanceUrl))
   val state = mutableState.asStateFlow()
 
   fun updateName(value: String) = updateDraft { it.copy(name = value) }

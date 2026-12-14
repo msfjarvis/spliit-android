@@ -14,7 +14,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.spliit.domain.SplitMode
 import app.spliit.domain.defaultsplit.DefaultSplit
-import kotlinx.coroutines.flow.first
+import dev.msfjarvis.android.template.instances.InstanceUrl
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -48,9 +48,13 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
     var added = false
     dataStore.edit { preferences ->
       val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
-      if (groups.none { it.key == group.key }) {
-        preferences[GROUPS_KEY] = RememberedGroupsCodec.encode(groups + group)
+      val canonical = groups.canonicalized()
+      val savedGroup = group.canonicalized()
+      if (canonical.none { it.key == savedGroup.key }) {
+        preferences[GROUPS_KEY] = RememberedGroupsCodec.encode(canonical + savedGroup)
         added = true
+      } else if (canonical != groups) {
+        preferences[GROUPS_KEY] = RememberedGroupsCodec.encode(canonical)
       }
     }
     return added
@@ -61,11 +65,16 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
     var updated = false
     dataStore.edit { preferences ->
       val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
-      val index = groups.indexOfFirst { it.key == group.key }
+      val canonical = groups.canonicalized()
+      val index = canonical.indexOfFirst { it.key == group.canonicalized().key }
       if (index >= 0) {
         preferences[GROUPS_KEY] =
-          RememberedGroupsCodec.encode(groups.toMutableList().apply { set(index, group) })
+          RememberedGroupsCodec.encode(
+            canonical.toMutableList().apply { set(index, group.canonicalized()) }
+          )
         updated = true
+      } else if (canonical != groups) {
+        preferences[GROUPS_KEY] = RememberedGroupsCodec.encode(canonical)
       }
     }
     return updated
@@ -90,8 +99,11 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setDefaultSplit(instanceUrl: String, groupId: String, split: DefaultSplit) {
     dataStore.edit { preferences ->
-      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
-      val index = groups.indexOfFirst { it.instanceUrl == instanceUrl && it.groupId == groupId }
+      val groups =
+        preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty().canonicalized()
+      val index = groups.indexOfFirst {
+        it.instanceUrl == canonicalUrl(instanceUrl) && it.groupId == groupId
+      }
       check(index >= 0) { "Cannot save a default split for an unremembered group." }
       preferences[GROUPS_KEY] =
         RememberedGroupsCodec.encode(
@@ -104,10 +116,11 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
 
   suspend fun forget(instanceUrl: String, groupId: String) {
     dataStore.edit { preferences ->
-      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      val groups =
+        preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty().canonicalized()
       preferences[GROUPS_KEY] =
         RememberedGroupsCodec.encode(
-          groups.filterNot { it.instanceUrl == instanceUrl && it.groupId == groupId }
+          groups.filterNot { it.instanceUrl == canonicalUrl(instanceUrl) && it.groupId == groupId }
         )
     }
   }
@@ -118,22 +131,57 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
     transform: (RememberedGroup) -> RememberedGroup,
   ) {
     dataStore.edit { preferences ->
-      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      val groups =
+        preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty().canonicalized()
       preferences[GROUPS_KEY] =
         RememberedGroupsCodec.encode(
           groups.map {
-            if (it.instanceUrl == instanceUrl && it.groupId == groupId) transform(it) else it
+            if (it.instanceUrl == canonicalUrl(instanceUrl) && it.groupId == groupId) transform(it)
+            else it
           }
         )
     }
   }
 
   /** Returns the saved groups in insertion order. Read and decode failures are propagated. */
-  suspend fun list(): List<RememberedGroup> =
-    dataStore.data.first()[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+  suspend fun list(): List<RememberedGroup> {
+    var groups: List<RememberedGroup> = emptyList()
+    dataStore.edit { preferences ->
+      val original = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      groups = original.canonicalized()
+      if (groups != original) preferences[GROUPS_KEY] = RememberedGroupsCodec.encode(groups)
+    }
+    return groups
+  }
 
   private val RememberedGroup.key: Pair<String, String>
-    get() = instanceUrl to groupId
+    get() = canonicalUrl(instanceUrl) to groupId
+
+  private fun RememberedGroup.canonicalized(): RememberedGroup =
+    copy(instanceUrl = canonicalUrl(instanceUrl))
+
+  private fun List<RememberedGroup>.canonicalized(): List<RememberedGroup> {
+    val merged = linkedMapOf<Pair<String, String>, RememberedGroup>()
+    for (raw in this) {
+      val group = raw.canonicalized()
+      val previous = merged[group.key]
+      merged[group.key] = if (previous == null) group else previous.merge(group)
+    }
+    return merged.values.toList()
+  }
+
+  /** Keep the first row's identity/name; recover missing optional data from later duplicates. */
+  private fun RememberedGroup.merge(other: RememberedGroup): RememberedGroup {
+    val starred = isStarred || other.isStarred
+    return copy(
+      isStarred = starred,
+      isArchived = !starred && (isArchived || other.isArchived),
+      activeParticipant = activeParticipant ?: other.activeParticipant,
+      defaultSplit = defaultSplit ?: other.defaultSplit,
+    )
+  }
+
+  private fun canonicalUrl(value: String): String = InstanceUrl.normalize(value) ?: value
 
   companion object {
     private val GROUPS_KEY = stringPreferencesKey("groups_json")
