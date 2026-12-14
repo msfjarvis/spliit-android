@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,13 +34,11 @@ data class GroupFinanceUiState(
   val statsError: String? = null,
 )
 
-/** Initial content loading is shown in the pane; pull-to-refresh is for stale visible data. */
+/** The pull-to-refresh indicator covers both initial loading and refreshing for the active tab. */
 internal fun shouldShowFinanceRefreshIndicator(
   totals: Boolean,
   state: GroupFinanceUiState,
-): Boolean =
-  if (totals) state.isLoadingStats && state.stats != null
-  else state.isLoadingBalances && state.balances != null
+): Boolean = if (totals) state.isLoadingStats else state.isLoadingBalances
 
 /**
  * Strings are provided by the caller so this content stays resource- and app-wiring-independent.
@@ -191,10 +188,7 @@ fun GroupStatsContent(
 
 @Composable
 private fun LoadingContent(label: String, modifier: Modifier = Modifier) {
-  Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    CircularProgressIndicator()
-    Text(label)
-  }
+  Column(modifier.padding(16.dp)) { Text(label) }
 }
 
 @Composable

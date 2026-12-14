@@ -12,15 +12,15 @@ import org.junit.jupiter.api.Test
 
 class FinanceRefreshIndicatorTest {
   @Test
-  fun `initial loading stays in content instead of duplicating pull refresh indicator`() {
+  fun `initial loading shows pull refresh indicator for both tabs`() {
     val state = GroupFinanceUiState(isLoadingBalances = true, isLoadingStats = true)
 
-    assertFalse(shouldShowFinanceRefreshIndicator(totals = false, state))
-    assertFalse(shouldShowFinanceRefreshIndicator(totals = true, state))
+    assertTrue(shouldShowFinanceRefreshIndicator(totals = false, state))
+    assertTrue(shouldShowFinanceRefreshIndicator(totals = true, state))
   }
 
   @Test
-  fun `refresh indicator follows loaded data for the visible finance tab`() {
+  fun `refresh indicator follows only the active tab loading state`() {
     val balances = BalancesResponse(emptyMap(), emptyList())
     val stats = GroupStats(totalGroupSpendings = 100)
     val state =
@@ -33,5 +33,9 @@ class FinanceRefreshIndicatorTest {
 
     assertTrue(shouldShowFinanceRefreshIndicator(totals = false, state))
     assertFalse(shouldShowFinanceRefreshIndicator(totals = true, state))
+
+    val statsRefreshing = state.copy(isLoadingBalances = false, isLoadingStats = true)
+    assertFalse(shouldShowFinanceRefreshIndicator(totals = false, statsRefreshing))
+    assertTrue(shouldShowFinanceRefreshIndicator(totals = true, statsRefreshing))
   }
 }

@@ -7,6 +7,9 @@
 package dev.msfjarvis.spliit.android.expense.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +57,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -331,7 +336,16 @@ fun ExpenseFormScreen(
         readOnly = true,
         label = { Text(strings.date) },
         modifier =
-          Modifier.fillMaxWidth().clickable(role = Role.Button) { datePickerVisible = true },
+          Modifier.fillMaxWidth()
+            .clickable(role = Role.Button) { datePickerVisible = true }
+            .pointerInput(Unit) {
+              awaitEachGesture {
+                awaitFirstDown(pass = PointerEventPass.Initial)
+                if (waitForUpOrCancellation(pass = PointerEventPass.Initial) != null) {
+                  datePickerVisible = true
+                }
+              }
+            },
         singleLine = true,
         trailingIcon = {
           IconButton(onClick = { datePickerVisible = true }) {
