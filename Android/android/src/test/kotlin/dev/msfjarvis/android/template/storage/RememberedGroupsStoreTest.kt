@@ -7,6 +7,8 @@
 package dev.msfjarvis.android.template.storage
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.spliit.domain.SplitMode
+import app.spliit.domain.defaultsplit.DefaultSplit
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +55,45 @@ class RememberedGroupsStoreTest {
     }
 
   @Test
+  fun `an unknown future split does not discard the group`() {
+    val decoded =
+      RememberedGroupsCodec.decode(
+        """[{"instanceUrl":"https://spliit.app","groupId":"abc","name":"Home","defaultSplit":{"splitMode":"FUTURE"}}]"""
+      )
+    assertEquals(listOf(RememberedGroup("https://spliit.app", "abc", "Home")), decoded)
+  }
+
+  @Test
   fun `old saved rows without flags remain readable`() {
     val decoded =
       RememberedGroupsCodec.decode(
         """[{"instanceUrl":"https://spliit.app","groupId":"abc","name":"Home"}]"""
       )
     assertEquals(listOf(RememberedGroup("https://spliit.app", "abc", "Home")), decoded)
+  }
+
+  @Test
+  fun `codec round trips default split and legacy rows stay compatible`() {
+    val group =
+      RememberedGroup(
+        instanceUrl = "https://spliit.app",
+        groupId = "abc",
+        name = "Home",
+        defaultSplit = DefaultSplit(SplitMode.BY_SHARES, mapOf("p1" to 125L, "p2" to 275L)),
+      )
+
+    assertEquals(
+      group,
+      RememberedGroupsCodec.decode(RememberedGroupsCodec.encode(listOf(group))).single(),
+    )
+    assertEquals(
+      null,
+      RememberedGroupsCodec.decode(
+          """[{"instanceUrl":"https://spliit.app","groupId":"abc","name":"Home"}]"""
+        )
+        .single()
+        .defaultSplit,
+    )
   }
 
   @Test

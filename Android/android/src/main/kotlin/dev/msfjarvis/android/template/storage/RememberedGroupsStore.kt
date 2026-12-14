@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.spliit.domain.SplitMode
+import app.spliit.domain.defaultsplit.DefaultSplit
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -32,6 +34,7 @@ data class RememberedGroup(
   val isStarred: Boolean = false,
   val isArchived: Boolean = false,
   val activeParticipant: String? = null,
+  val defaultSplit: DefaultSplit? = null,
 )
 
 private val Context.rememberedGroupsDataStore: DataStore<Preferences> by
@@ -83,6 +86,20 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setActiveParticipant(instanceUrl: String, groupId: String, selection: String) {
     mutate(instanceUrl, groupId) { it.copy(activeParticipant = selection) }
+  }
+
+  suspend fun setDefaultSplit(instanceUrl: String, groupId: String, split: DefaultSplit) {
+    dataStore.edit { preferences ->
+      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      val index = groups.indexOfFirst { it.instanceUrl == instanceUrl && it.groupId == groupId }
+      check(index >= 0) { "Cannot save a default split for an unremembered group." }
+      preferences[GROUPS_KEY] =
+        RememberedGroupsCodec.encode(
+          groups.toMutableList().apply {
+            set(index, get(index).copy(defaultSplit = split))
+          }
+        )
+    }
   }
 
   suspend fun forget(instanceUrl: String, groupId: String) {
@@ -146,6 +163,24 @@ internal object RememberedGroupsCodec {
               put("isStarred", JsonPrimitive(group.isStarred))
               put("isArchived", JsonPrimitive(group.isArchived))
               group.activeParticipant?.let { put("activeParticipant", JsonPrimitive(it)) }
+              group.defaultSplit?.let { split ->
+                put(
+                  "defaultSplit",
+                  buildJsonObject {
+                    put("splitMode", JsonPrimitive(split.splitMode.name))
+                    split.shares?.let { shares ->
+                      put(
+                        "shares",
+                        buildJsonObject {
+                          shares.forEach { (participantId, value) ->
+                            put(participantId, JsonPrimitive(value))
+                          }
+                        },
+                      )
+                    }
+                  },
+                )
+              }
             }
           )
         }
@@ -164,6 +199,20 @@ internal object RememberedGroupsCodec {
       isStarred = fields["isStarred"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
       isArchived = fields["isArchived"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
       activeParticipant = fields["activeParticipant"]?.jsonPrimitive?.content,
+      // A split from a future version must not make the group itself unreadable.
+      defaultSplit =
+        fields["defaultSplit"]?.let { raw ->
+          runCatching {
+            val split = raw.jsonObject
+            val mode = SplitMode.valueOf(split.getValue("splitMode").jsonPrimitive.content)
+            val shares =
+              split["shares"]?.jsonObject?.mapValues { (_, value) ->
+                value.jsonPrimitive.content.toLong()
+              }
+            DefaultSplit(mode, shares)
+          }
+            .getOrNull()
+        },
     )
   }
 }

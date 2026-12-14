@@ -9,6 +9,7 @@ package dev.msfjarvis.android.template
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.spliit.domain.defaultsplit.DefaultSplit
 import dev.msfjarvis.android.template.data.TRPCClient
 import dev.msfjarvis.android.template.identity.ActiveParticipant
 import dev.msfjarvis.android.template.identity.decodeSelectionOrUnanswered
@@ -136,6 +137,21 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  suspend fun defaultSplit(
+    instance: String,
+    id: String,
+    participantIds: Collection<String>,
+  ): DefaultSplit? =
+    store
+      .list()
+      .firstOrNull { it.instanceUrl == instance && it.groupId == id }
+      ?.defaultSplit
+      ?.validatedFor(participantIds)
+
+  suspend fun saveDefaultSplit(instance: String, id: String, split: DefaultSplit) {
+    store.setDefaultSplit(instance, id, split)
+  }
+
   suspend fun identity(
     instance: String,
     id: String,
@@ -151,6 +167,14 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
 
   suspend fun actorId(instance: String, id: String, participantIds: Collection<String>): String? =
     identity(instance, id, participantIds).participantId
+
+  suspend fun renameGroup(instance: String, id: String, name: String) {
+    operations.withLock {
+      val saved = store.list().firstOrNull { it.instanceUrl == instance && it.groupId == id }
+      if (saved != null) store.update(saved.copy(name = name))
+      refresh()
+    }
+  }
 
   suspend fun setIdentity(instance: String, id: String, selection: ActiveParticipant) {
     store.setActiveParticipant(instance, id, selection.encodeSelection())
