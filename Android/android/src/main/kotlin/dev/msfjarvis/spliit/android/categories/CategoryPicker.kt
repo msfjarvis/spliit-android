@@ -6,13 +6,14 @@
  */
 package dev.msfjarvis.spliit.android.categories
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +26,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.msfjarvis.spliit.android.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +48,7 @@ fun CategoryPickerRoute(instanceUrl: String, selected: Int, onSelected: (Int) ->
   else CategoryPicker(categories?.getOrNull().orEmpty(), selected, onSelected)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryPicker(categories: List<ExpenseCategory>, selected: Int, onSelected: (Int) -> Unit) {
   val resources = LocalContext.current.resources
@@ -60,22 +61,25 @@ fun CategoryPicker(categories: List<ExpenseCategory>, selected: Int, onSelected:
     java.text.Collator.getInstance().compare(left, right)
   }
   val chosen = categories.firstOrNull { it.id == selected }
-  Box {
-    TextButton(onClick = { expanded = true }, enabled = categories.isNotEmpty()) {
-      Text(
-        "${stringResource(R.string.expense_category)}: " +
-          (chosen?.let { ExpenseCategoryName.name(resources, it.grouping, it.name) }
-            ?: stringResource(R.string.category_choose)),
-        maxLines = 1,
-      )
-    }
-    DropdownMenu(
+  ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+    OutlinedTextField(
+      value =
+        chosen?.let { ExpenseCategoryName.name(resources, it.grouping, it.name) }
+          ?: stringResource(R.string.category_choose),
+      onValueChange = {},
+      readOnly = true,
+      enabled = categories.isNotEmpty(),
+      label = { Text(stringResource(R.string.expense_category)) },
+      trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+      modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+      singleLine = true,
+    )
+    ExposedDropdownMenu(
       expanded = expanded,
       onDismissRequest = {
         expanded = false
         query = ""
       },
-      modifier = Modifier.heightIn(max = 320.dp),
     ) {
       LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
       OutlinedTextField(
