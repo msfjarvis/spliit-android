@@ -24,6 +24,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -59,6 +60,8 @@ class ExpenseEntryViewModel(
   private val api: ExpenseEntryApi = HttpsExpenseEntryApi(),
   private val idGenerator: () -> String = NanoExpenseId::generate,
   defaultSplit: DefaultSplit? = null,
+  lastPaidCurrencyCode: String? = null,
+  private val onRememberPaidCurrency: (suspend (String) -> Unit)? = null,
   private val onSaveDefaultSplit: (suspend (DefaultSplit) -> Unit)? = null,
   /**
    * Answers whether an ambiguous create actually reached the server. Nil keeps the historical
@@ -79,6 +82,7 @@ class ExpenseEntryViewModel(
                 participants.map { ParticipantShareDraft(it.id, it.name, isIncluded = true) },
               minorUnitDigits = ExpenseFormDraft.currencyDigits(groupCurrencyCode),
               groupCurrencyCode = groupCurrencyCode,
+              originalCurrencyCode = lastPaidCurrencyCode.validExpenseCurrencyCode(),
             )
             .applyDefaultSplit(defaultSplit, participants.map(GroupParticipant::id)),
       )
@@ -98,14 +102,9 @@ class ExpenseEntryViewModel(
           draft =
             current.draft.copy(
               title = scan.title ?: current.draft.title,
-              amountText =
-                if (!current.draft.conversionRequired)
-                  scan.total?.let(format::format) ?: current.draft.amountText
-                else current.draft.amountText,
+              amountText = scan.total?.let(format::format) ?: current.draft.amountText,
               originalAmountText =
-                if (current.draft.conversionRequired)
-                  scan.total?.let(format::format) ?: current.draft.originalAmountText
-                else current.draft.originalAmountText,
+                scan.total?.let(format::format) ?: current.draft.originalAmountText,
             ),
           expenseDate = scan.date ?: current.expenseDate,
         )
@@ -216,28 +215,46 @@ class ExpenseEntryViewModel(
 
   private suspend fun recordSuccess(expenseId: String, values: ExpenseFormValues) {
     val current = mutableState.value
-    if (current.saveAsDefault) {
-      val split =
-        DefaultSplit.remembering(
-          current.draft.splitMode,
-          values.paidFor.map { ExpenseShareRow(it.participant, it.shares) },
-          current.draft.participants.map(ParticipantShareDraft::id),
-        )
-      try {
-        requireNotNull(onSaveDefaultSplit)(split)
-      } catch (cancelled: CancellationException) {
-        mutableState.update { it.copy(created = CreatedExpenseResult(groupId, expenseId)) }
-        throw cancelled
-      } catch (_: Exception) {
-        mutableState.update { it.copy(defaultSplitSaveError = true) }
+    persistPostSuccess {
+      val paidCurrencyCode =
+        current.draft.originalCurrencyCode.validExpenseCurrencyCode()
+          ?: current.draft.groupCurrencyCode.validExpenseCurrencyCode()
+      if (paidCurrencyCode != null) {
+        try {
+          onRememberPaidCurrency?.invoke(paidCurrencyCode)
+        } catch (_: Exception) {
+          // Currency history is best-effort; a saved expense remains a successful save.
+        }
       }
+      if (current.saveAsDefault) {
+        val split =
+          DefaultSplit.remembering(
+            current.draft.splitMode,
+            values.paidFor.map { ExpenseShareRow(it.participant, it.shares) },
+            current.draft.participants.map(ParticipantShareDraft::id),
+          )
+        try {
+          requireNotNull(onSaveDefaultSplit)(split)
+        } catch (_: Exception) {
+          mutableState.update { it.copy(defaultSplitSaveError = true) }
+        }
+      }
+      mutableState.update { it.copy(created = CreatedExpenseResult(groupId, expenseId)) }
     }
-    mutableState.update { it.copy(created = CreatedExpenseResult(groupId, expenseId)) }
   }
 
   fun consumeCreated() {
     mutableState.update { it.copy(created = null) }
   }
+}
+
+private fun String?.validExpenseCurrencyCode(): String? =
+  this?.trim()?.uppercase(java.util.Locale.ROOT)?.takeIf { code ->
+    code.length == 3 && runCatching { java.util.Currency.getInstance(code) }.isSuccess
+  }
+
+internal suspend fun persistPostSuccess(block: suspend () -> Unit) {
+  withContext(NonCancellable) { block() }
 }
 
 internal fun ExpenseEntryUiState.toExpenseFormValues(): ExpenseFormValues {
@@ -264,7 +281,7 @@ internal fun ExpenseEntryUiState.toExpenseFormValues(): ExpenseFormValues {
     documents = emptyList<ExpenseDocument>(),
     notes = notes.trim().ifEmpty { null },
     recurrenceRule = ExpenseRecurrenceRule.NONE,
-    originalAmount = draft.originalAmountMinorUnits,
+    originalAmount = draft.originalAmountMinorUnits.takeIf { draft.conversionRequired },
     originalCurrency = draft.originalCurrencyCode?.takeIf { draft.conversionRequired },
     conversionRate = draft.conversionRate?.toPlainString()?.takeIf { draft.conversionRequired },
   )

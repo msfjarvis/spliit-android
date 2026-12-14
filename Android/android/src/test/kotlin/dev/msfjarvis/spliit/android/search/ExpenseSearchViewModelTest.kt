@@ -76,6 +76,35 @@ class ExpenseSearchViewModelTest {
   }
 
   @Test
+  fun `pending search hides old results and closing cancels request and resets query`() =
+    runBlocking {
+      val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+      try {
+        val pending = CompletableDeferred<ExpensesListResult>()
+        val requests = mutableListOf<String>()
+        val viewModel =
+          viewModel(scope, debounceMillis = 0) { _, filter ->
+            requests += filter
+            if (filter == "first") page(listOf(expense("first"))) else pending.await()
+          }
+
+        viewModel.onQueryChanged("first")
+        withTimeout(1_000) { viewModel.state.first { it.filter == "first" } }
+        viewModel.onQueryChanged("second")
+        assertTrue(viewModel.state.value.expenses.isEmpty())
+        assertTrue(viewModel.state.value.isLoading)
+
+        viewModel.cancelSearch()
+        pending.complete(page(listOf(expense("second"))))
+        delay(10)
+        assertEquals(ExpenseSearchUiState(), viewModel.state.value)
+        assertEquals(listOf("first", "second"), requests)
+      } finally {
+        scope.cancel()
+      }
+    }
+
+  @Test
   fun `pagination uses returned cursor de-duplicates and ignores repeated triggers`() =
     runBlocking {
       val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

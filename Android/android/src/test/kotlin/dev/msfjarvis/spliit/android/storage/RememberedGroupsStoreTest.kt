@@ -63,6 +63,69 @@ class RememberedGroupsStoreTest {
     }
 
   @Test
+  fun `last paid currency persists per group and survives unrelated updates`() = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+      val dataStore =
+        PreferenceDataStoreFactory.create(
+          scope = scope,
+          produceFile = { File(directory, "currency.preferences_pb") },
+        )
+      val store = RememberedGroupsStore(dataStore)
+      val group = RememberedGroup("https://spliit.app", "home", "Home")
+      store.add(group)
+      store.setLastPaidCurrencyCode(group.instanceUrl, group.groupId, "EUR")
+      store.setStarred(group.instanceUrl, group.groupId, true)
+
+      assertEquals("EUR", store.list().single().lastPaidCurrencyCode)
+      assertEquals(true, store.list().single().isStarred)
+    } finally {
+      scope.cancel()
+    }
+  }
+
+  @Test
+  fun `renaming a group atomically preserves currency and default split`() = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+      val dataStore =
+        PreferenceDataStoreFactory.create(
+          scope = scope,
+          produceFile = { File(directory, "rename.preferences_pb") },
+        )
+      val store = RememberedGroupsStore(dataStore)
+      val group =
+        RememberedGroup(
+          "https://spliit.app/",
+          "home",
+          "Home",
+          activeParticipant = "p1",
+          defaultSplit = DefaultSplit(SplitMode.BY_SHARES, mapOf("p1" to 100L)),
+          lastPaidCurrencyCode = "EUR",
+        )
+      store.add(group)
+
+      store.setName(group.instanceUrl, group.groupId, "Flat")
+
+      assertEquals(group.copy(name = "Flat"), store.list().single())
+    } finally {
+      scope.cancel()
+    }
+  }
+
+  @Test
+  fun `legacy group rows have no remembered paid currency`() {
+    assertEquals(
+      null,
+      RememberedGroupsCodec.decode(
+          """[{"instanceUrl":"https://spliit.app","groupId":"abc","name":"Home"}]"""
+        )
+        .single()
+        .lastPaidCurrencyCode,
+    )
+  }
+
+  @Test
   fun `active participant identity persists across unrelated group updates`() = runBlocking {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     try {

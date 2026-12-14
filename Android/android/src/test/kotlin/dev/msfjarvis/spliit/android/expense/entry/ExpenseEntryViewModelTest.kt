@@ -10,9 +10,15 @@ import dev.msfjarvis.spliit.android.detail.GroupParticipant
 import dev.msfjarvis.spliit.android.domain.SplitMode
 import dev.msfjarvis.spliit.android.domain.expense.ExpenseFormDraft
 import dev.msfjarvis.spliit.android.domain.expense.ParticipantShareDraft
+import dev.msfjarvis.spliit.android.domain.receipt.ReceiptScan
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -35,6 +41,111 @@ class ExpenseEntryViewModelTest {
         .copy(amountText = "10.01")
         .withSplitMode(SplitMode.BY_AMOUNT, viewModel.state.value.expenseId)
     assertEquals(setOf("5", "5.01"), amountSplit.participants.map { it.valueText }.toSet())
+  }
+
+  @Test
+  fun `new expense starts with the remembered paid currency without changing group currency`() {
+    val viewModel =
+      ExpenseEntryViewModel(
+        instanceUrl = "https://example.com",
+        groupId = "group",
+        participants = listOf(GroupParticipant("a", "Ada")),
+        groupCurrencyCode = "EUR",
+        lastPaidCurrencyCode = "USD",
+      )
+
+    assertEquals("EUR", viewModel.state.value.draft.groupCurrencyCode)
+    assertEquals("USD", viewModel.state.value.draft.originalCurrencyCode)
+    assertTrue(viewModel.state.value.draft.conversionRequired)
+  }
+
+  @Test
+  fun `receipt total remains available after toggling conversion currency`() {
+    val viewModel =
+      ExpenseEntryViewModel(
+        instanceUrl = "https://example.com",
+        groupId = "group",
+        participants = listOf(GroupParticipant("a", "Ada")),
+        groupCurrencyCode = "EUR",
+      )
+    viewModel.updateDraft(
+      viewModel.state.value.draft.copy(originalCurrencyCode = "USD", locale = Locale.US)
+    )
+
+    viewModel.applyReceipt(ReceiptScan(total = BigDecimal("15.95")))
+    val scanned = viewModel.state.value.draft
+
+    assertEquals("15.95", scanned.originalAmountText)
+    assertEquals("15.95", scanned.amountText)
+    assertEquals("15.95", scanned.copy(originalCurrencyCode = "EUR").amountText)
+
+    val values =
+      state(
+          draft =
+            scanned.copy(originalCurrencyCode = null, amountText = "15.95", locale = Locale.US)
+        )
+        .toExpenseFormValues()
+    assertEquals(null, values.originalAmount)
+    assertEquals(null, values.originalCurrency)
+    assertEquals(null, values.conversionRate)
+  }
+
+  @Test
+  fun `converted expense serializes original amount and conversion fields together`() {
+    val draft =
+      ExpenseFormDraft(
+        title = "Lunch",
+        amountText = "9.00",
+        paidById = "a",
+        participants = listOf(ParticipantShareDraft("a", "Ada", isIncluded = true)),
+        groupCurrencyCode = "EUR",
+        originalCurrencyCode = "USD",
+        originalAmountText = "10.00",
+        conversionRateText = "0.9",
+      )
+
+    val values = state(draft = draft).toExpenseFormValues()
+
+    assertEquals(1_000L, values.originalAmount)
+    assertEquals("USD", values.originalCurrency)
+    assertEquals("0.9", values.conversionRate)
+  }
+
+  @Test
+  fun `post-success persistence completes if its route owner is cancelled`() = runBlocking {
+    val started = CompletableDeferred<Unit>()
+    val finishPersistence = CompletableDeferred<Unit>()
+    var persisted = false
+    val job = launch {
+      persistPostSuccess {
+        started.complete(Unit)
+        finishPersistence.await()
+        persisted = true
+      }
+    }
+
+    started.await()
+    job.cancel()
+    assertFalse(persisted)
+    finishPersistence.complete(Unit)
+    job.join()
+
+    assertEquals(true, persisted)
+  }
+
+  @Test
+  fun `invalid remembered currency is ignored`() {
+    val viewModel =
+      ExpenseEntryViewModel(
+        instanceUrl = "https://example.com",
+        groupId = "group",
+        participants = listOf(GroupParticipant("a", "Ada")),
+        groupCurrencyCode = "EUR",
+        lastPaidCurrencyCode = "ZZZ",
+      )
+
+    assertEquals(null, viewModel.state.value.draft.originalCurrencyCode)
+    assertEquals(false, viewModel.state.value.draft.conversionRequired)
   }
 
   @Test

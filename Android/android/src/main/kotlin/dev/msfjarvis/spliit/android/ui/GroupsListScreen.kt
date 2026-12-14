@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -40,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,24 +104,30 @@ fun GroupsListScreen(
       TopAppBar(
         title = { Text(stringResource(R.string.groups_title)) },
         actions = {
-          IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
-            if (state.isRefreshing) {
-              CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-              )
-            } else {
+          var expanded by rememberSaveable { mutableStateOf(false) }
+          Box {
+            IconButton(onClick = { expanded = true }) {
               Icon(
-                Icons.Filled.Refresh,
-                contentDescription = stringResource(R.string.groups_refresh),
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.groups_actions),
               )
             }
-          }
-          IconButton(onClick = onSettings) {
-            Icon(
-              Icons.Filled.Settings,
-              contentDescription = stringResource(R.string.settings_title),
-            )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.groups_refresh)) },
+                onClick = {
+                  expanded = false
+                  onRefresh()
+                },
+              )
+              DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings_title)) },
+                onClick = {
+                  expanded = false
+                  onSettings()
+                },
+              )
+            }
           }
         },
       )
@@ -133,14 +138,21 @@ fun GroupsListScreen(
       }
     },
   ) { contentPadding ->
-    GroupsListContent(
-      state = state,
-      onOpenGroup = onOpenGroup,
-      onStar = onStar,
-      onArchive = onArchive,
-      onForget = onForget,
-      modifier = Modifier.padding(contentPadding),
-    )
+    PullToRefreshBox(
+      isRefreshing = state.isRefreshing,
+      onRefresh = onRefresh,
+      modifier = Modifier.fillMaxSize().padding(contentPadding),
+    ) {
+      GroupsListContent(
+        state = state,
+        onRefresh = onRefresh,
+        onOpenGroup = onOpenGroup,
+        onStar = onStar,
+        onArchive = onArchive,
+        onForget = onForget,
+        modifier = Modifier.fillMaxSize(),
+      )
+    }
   }
 
   if (isAddDialogVisible) {
@@ -165,44 +177,55 @@ fun GroupsListScreen(
 @Composable
 private fun GroupsListContent(
   state: GroupsListUiState,
+  onRefresh: () -> Unit,
   onOpenGroup: (GroupListItem) -> Unit,
   onStar: (GroupListItem) -> Unit,
   onArchive: (GroupListItem) -> Unit,
   onForget: (GroupListItem) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  when {
-    state.isLoading && state.groups.isEmpty() -> {
-      Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-      }
-    }
-    state.groups.isEmpty() && state.errorMessage == null -> {
-      Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Text(
-          stringResource(R.string.groups_empty_title),
-          style = MaterialTheme.typography.headlineSmall,
-        )
-        Spacer(Modifier.size(8.dp))
-        Text(
-          stringResource(R.string.groups_empty_description),
-          style = MaterialTheme.typography.bodyMedium,
-        )
-      }
-    }
-    else -> {
-      LazyColumn(modifier = modifier.fillMaxSize()) {
-        if (state.errorMessage != null) {
-          item(key = "groups-error") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-              Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
-            }
+  LazyColumn(modifier = modifier.fillMaxSize()) {
+    if (state.errorMessage != null) {
+      item(key = "groups-error") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+          Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
+          TextButton(onClick = onRefresh) {
+            Text(stringResource(R.string.groups_refresh))
           }
         }
+      }
+    }
+    when {
+      state.isLoading && state.groups.isEmpty() -> {
+        item(key = "groups-initial-loading") {
+          Box(
+            Modifier.fillParentMaxSize(),
+            contentAlignment = Alignment.Center,
+          ) {
+            CircularProgressIndicator()
+          }
+        }
+      }
+      state.groups.isEmpty() && state.errorMessage == null -> {
+        item(key = "groups-empty") {
+          Column(
+            modifier = Modifier.fillParentMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Text(
+              stringResource(R.string.groups_empty_title),
+              style = MaterialTheme.typography.headlineSmall,
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+              stringResource(R.string.groups_empty_description),
+              style = MaterialTheme.typography.bodyMedium,
+            )
+          }
+        }
+      }
+      else -> {
         GroupListSection.entries.forEach { section ->
           val rows = state.groups.filter { it.section == section }
           if (rows.isNotEmpty()) {
@@ -224,12 +247,12 @@ private fun GroupsListContent(
             }
           }
         }
-        if (state.isLoading) {
-          item(key = "groups-loading") {
-            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
-          }
+      }
+    }
+    if (state.isLoading && state.groups.isNotEmpty()) {
+      item(key = "groups-loading") {
+        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+          CircularProgressIndicator()
         }
       }
     }

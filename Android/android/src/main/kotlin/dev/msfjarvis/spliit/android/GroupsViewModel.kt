@@ -26,6 +26,7 @@ import dev.msfjarvis.spliit.android.ui.GroupsListUiState
 import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,8 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
   private val store = RememberedGroupsStore.from(application)
   private val settings = DefaultInstanceSettings.from(application)
   private val operations = Mutex()
+  private var refreshJob: Job? = null
+  private val summaryCache = mutableMapOf<Pair<String, String>, GroupListItem>()
   private val mutableState = MutableStateFlow(GroupsListUiState(isLoading = true))
   val state = mutableState.asStateFlow()
 
@@ -47,59 +50,53 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
   }
 
   fun refresh() {
-    viewModelScope.launch {
-      operations.withLock {
-        mutableState.update { it.copy(isRefreshing = true) }
-        try {
-          val saved = store.list()
-          // Show the locally saved names even when an instance is unavailable.
-          mutableState.update {
-            it.copy(groups = saved.map { group -> group.toRow() }, isLoading = false)
-          }
-          var failed = false
-          val summaries = mutableMapOf<Pair<String, String>, GroupListItem>()
-          saved
-            .groupBy { it.instanceUrl }
-            .forEach { (instance, groups) ->
-              try {
-                val response =
-                  withContext(Dispatchers.IO) {
-                    TRPCClient(instance).groups(groups.map { it.groupId })
-                  }
-                response.forEach { group ->
-                  summaries[instance to group.id] =
-                    GroupListItem(
-                      id = "$instance|${group.id}",
-                      instanceUrl = instance,
-                      groupId = group.id,
-                      name = group.name,
-                      participantCount = group.participantCount,
-                    )
-                }
-              } catch (cancelled: CancellationException) {
-                throw cancelled
-              } catch (_: Exception) {
-                failed = true
-              }
-            }
-          mutableState.update {
-            it.copy(
-              groups =
-                saved.map { group ->
-                  (summaries[group.instanceUrl to group.groupId] ?: group.toRow()).copy(
-                    section = group.section()
-                  )
-                },
-              errorMessage = if (failed) message(R.string.groups_load_error) else null,
-            )
-          }
-        } catch (cancelled: CancellationException) {
-          throw cancelled
-        } catch (_: Exception) {
-          mutableState.update { it.copy(errorMessage = message(R.string.groups_storage_error)) }
-        } finally {
-          mutableState.update { it.copy(isLoading = false, isRefreshing = false) }
+    if (refreshJob?.isActive == true) return
+    refreshJob = viewModelScope.launch {
+      mutableState.update { it.copy(isRefreshing = true) }
+      try {
+        val saved = store.list()
+        // Reconcile local membership/sections before fetching, keeping any useful remote summaries.
+        mutableState.update {
+          it.copy(groups = reconcileGroups(saved, summaryCache), isLoading = false)
         }
+        var failed = false
+        saved
+          .groupBy { it.instanceUrl }
+          .forEach { (instance, groups) ->
+            try {
+              val response =
+                withContext(Dispatchers.IO) {
+                  TRPCClient(instance).groups(groups.map { it.groupId })
+                }
+              response.forEach { group ->
+                summaryCache[instance to group.id] =
+                  GroupListItem(
+                    id = "$instance|${group.id}",
+                    instanceUrl = instance,
+                    groupId = group.id,
+                    name = group.name,
+                    participantCount = group.participantCount,
+                  )
+              }
+            } catch (cancelled: CancellationException) {
+              throw cancelled
+            } catch (_: Exception) {
+              failed = true
+            }
+          }
+        val latestSaved = store.list()
+        mutableState.update {
+          it.copy(
+            groups = reconcileGroups(latestSaved, summaryCache),
+            errorMessage = if (failed) message(R.string.groups_load_error) else null,
+          )
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        mutableState.update { it.copy(errorMessage = message(R.string.groups_storage_error)) }
+      } finally {
+        mutableState.update { it.copy(isLoading = false, isRefreshing = false) }
       }
     }
   }
@@ -162,6 +159,13 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
     participantIds: Collection<String>,
   ): DefaultSplit? = savedGroup(instance, id)?.defaultSplit?.validatedFor(participantIds)
 
+  suspend fun lastPaidCurrencyCode(instance: String, id: String): String? =
+    savedGroup(instance, id)?.lastPaidCurrencyCode
+
+  suspend fun rememberPaidCurrency(instance: String, id: String, currencyCode: String) {
+    store.setLastPaidCurrencyCode(instance, id, currencyCode)
+  }
+
   suspend fun saveDefaultSplit(instance: String, id: String, split: DefaultSplit) {
     store.setDefaultSplit(instance, id, split)
   }
@@ -179,8 +183,7 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
 
   suspend fun renameGroup(instance: String, id: String, name: String) {
     operations.withLock {
-      val saved = savedGroup(instance, id)
-      if (saved != null) store.update(saved.copy(name = name))
+      store.setName(instance, id, name)
       refresh()
     }
   }
@@ -221,6 +224,8 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
       operations.withLock {
         try {
           action()
+          val saved = store.list()
+          mutableState.update { it.copy(groups = reconcileGroups(saved, summaryCache)) }
           refresh()
         } catch (cancelled: CancellationException) {
           throw cancelled
@@ -248,6 +253,26 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
       isStarred -> GroupListSection.STARRED
       else -> GroupListSection.RECENT
     }
+}
+
+internal fun reconcileGroups(
+  saved: List<RememberedGroup>,
+  summaries: Map<Pair<String, String>, GroupListItem>,
+): List<GroupListItem> = saved.map { group ->
+  val section =
+    when {
+      group.isArchived -> GroupListSection.ARCHIVED
+      group.isStarred -> GroupListSection.STARRED
+      else -> GroupListSection.RECENT
+    }
+  (summaries[group.instanceUrl to group.groupId]
+      ?: GroupListItem(
+        id = "${group.instanceUrl}|${group.groupId}",
+        instanceUrl = group.instanceUrl,
+        groupId = group.groupId,
+        name = group.name,
+      ))
+    .copy(section = section)
 }
 
 internal fun parseLink(

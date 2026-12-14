@@ -34,9 +34,17 @@ class GroupFinanceViewModel(
   private val mutableState = MutableStateFlow(FinanceScreenState())
   val state = mutableState.asStateFlow()
   private var refreshJob: Job? = null
+  private var lastObservedRefreshVersion: Int? = null
 
   init {
     refresh()
+  }
+
+  /** Applies each navigation-driven refresh version once; the initial load already refreshes. */
+  fun refreshForVersion(version: Int) {
+    val previous = lastObservedRefreshVersion
+    lastObservedRefreshVersion = version
+    if (previous != null && previous != version) refresh()
   }
 
   fun refresh() {

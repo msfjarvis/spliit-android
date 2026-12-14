@@ -35,6 +35,14 @@ data class GroupFinanceUiState(
   val statsError: String? = null,
 )
 
+/** Initial content loading is shown in the pane; pull-to-refresh is for stale visible data. */
+internal fun shouldShowFinanceRefreshIndicator(
+  totals: Boolean,
+  state: GroupFinanceUiState,
+): Boolean =
+  if (totals) state.isLoadingStats && state.stats != null
+  else state.isLoadingBalances && state.balances != null
+
 /**
  * Strings are provided by the caller so this content stays resource- and app-wiring-independent.
  */

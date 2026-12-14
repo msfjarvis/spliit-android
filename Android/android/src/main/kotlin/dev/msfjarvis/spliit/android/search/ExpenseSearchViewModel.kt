@@ -73,7 +73,17 @@ class ExpenseSearchViewModel(
       return
     }
 
-    mutableState.update { it.copy(isLoading = true, isLoadingMore = false, errorMessage = null) }
+    cursor = 0
+    mutableState.update {
+      it.copy(
+        filter = null,
+        expenses = emptyList(),
+        hasMore = false,
+        isLoading = true,
+        isLoadingMore = false,
+        errorMessage = null,
+      )
+    }
     searchJob = ownerScope.launch {
       try {
         delay(debounceMillis)
@@ -98,6 +108,17 @@ class ExpenseSearchViewModel(
         }
       }
     }
+  }
+
+  /** Cancels in-flight work and clears this search when the user leaves it. */
+  fun cancelSearch() {
+    searchJob?.cancel()
+    paginationJob?.cancel()
+    searchJob = null
+    paginationJob = null
+    requestVersion++
+    cursor = 0
+    mutableState.value = ExpenseSearchUiState()
   }
 
   /** Loads the next server page for the last completed query, ignoring repeated triggers. */

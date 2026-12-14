@@ -35,6 +35,7 @@ data class RememberedGroup(
   val isArchived: Boolean = false,
   val activeParticipant: String? = null,
   val defaultSplit: DefaultSplit? = null,
+  val lastPaidCurrencyCode: String? = null,
 )
 
 private val Context.rememberedGroupsDataStore: DataStore<Preferences> by
@@ -95,6 +96,17 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
 
   suspend fun setActiveParticipant(instanceUrl: String, groupId: String, selection: String) {
     mutate(instanceUrl, groupId) { it.copy(activeParticipant = selection) }
+  }
+
+  suspend fun setName(instanceUrl: String, groupId: String, name: String) {
+    mutate(instanceUrl, groupId) { it.copy(name = name) }
+  }
+
+  suspend fun setLastPaidCurrencyCode(instanceUrl: String, groupId: String, currencyCode: String) {
+    require(currencyCode.matches(Regex("[A-Z]{3}"))) {
+      "Currency code must be an uppercase ISO code."
+    }
+    mutate(instanceUrl, groupId) { it.copy(lastPaidCurrencyCode = currencyCode) }
   }
 
   suspend fun setDefaultSplit(instanceUrl: String, groupId: String, split: DefaultSplit) {
@@ -178,6 +190,7 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
       isArchived = !starred && (isArchived || other.isArchived),
       activeParticipant = activeParticipant ?: other.activeParticipant,
       defaultSplit = defaultSplit ?: other.defaultSplit,
+      lastPaidCurrencyCode = lastPaidCurrencyCode ?: other.lastPaidCurrencyCode,
     )
   }
 
@@ -211,6 +224,7 @@ internal object RememberedGroupsCodec {
               put("isStarred", JsonPrimitive(group.isStarred))
               put("isArchived", JsonPrimitive(group.isArchived))
               group.activeParticipant?.let { put("activeParticipant", JsonPrimitive(it)) }
+              group.lastPaidCurrencyCode?.let { put("lastPaidCurrencyCode", JsonPrimitive(it)) }
               group.defaultSplit?.let { split ->
                 put(
                   "defaultSplit",
@@ -247,6 +261,10 @@ internal object RememberedGroupsCodec {
       isStarred = fields["isStarred"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
       isArchived = fields["isArchived"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
       activeParticipant = fields["activeParticipant"]?.jsonPrimitive?.content,
+      lastPaidCurrencyCode =
+        fields["lastPaidCurrencyCode"]?.jsonPrimitive?.content?.takeIf {
+          it.matches(Regex("[A-Z]{3}"))
+        },
       // A split from a future version must not make the group itself unreadable.
       defaultSplit =
         fields["defaultSplit"]?.let { raw ->
