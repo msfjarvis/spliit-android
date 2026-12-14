@@ -1,0 +1,59 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<resources>
+    <string name="category_group_uncategorized">Uncategorized</string>
+    <string name="category_group_entertainment">Entertainment</string>
+    <string name="category_group_food_and_drink">Food and Drink</string>
+    <string name="category_group_home">Home</string>
+    <string name="category_group_life">Life</string>
+    <string name="category_group_transportation">Transportation</string>
+    <string name="category_group_utilities">Utilities</string>
+    <string name="category_name_general">General</string>
+    <string name="category_name_payment">Payment</string>
+    <string name="category_name_entertainment">Entertainment</string>
+    <string name="category_name_games">Games</string>
+    <string name="category_name_movies">Movies</string>
+    <string name="category_name_music">Music</string>
+    <string name="category_name_sports">Sports</string>
+    <string name="category_name_food_and_drink">Food and Drink</string>
+    <string name="category_name_dining_out">Dining Out</string>
+    <string name="category_name_groceries">Groceries</string>
+    <string name="category_name_liquor">Liquor</string>
+    <string name="category_name_home">Home</string>
+    <string name="category_name_electronics">Electronics</string>
+    <string name="category_name_furniture">Furniture</string>
+    <string name="category_name_household_supplies">Household Supplies</string>
+    <string name="category_name_maintenance">Maintenance</string>
+    <string name="category_name_mortgage">Mortgage</string>
+    <string name="category_name_pets">Pets</string>
+    <string name="category_name_rent">Rent</string>
+    <string name="category_name_services">Services</string>
+    <string name="category_name_childcare">Childcare</string>
+    <string name="category_name_clothing">Clothing</string>
+    <string name="category_name_donation">Donation</string>
+    <string name="category_name_education">Education</string>
+    <string name="category_name_gifts">Gifts</string>
+    <string name="category_name_insurance">Insurance</string>
+    <string name="category_name_medical_expenses">Medical Expenses</string>
+    <string name="category_name_taxes">Taxes</string>
+    <string name="category_name_transportation">Transportation</string>
+    <string name="category_name_bicycle">Bicycle</string>
+    <string name="category_name_bus_train">Bus/Train</string>
+    <string name="category_name_car">Car</string>
+    <string name="category_name_gas_fuel">Gas/Fuel</string>
+    <string name="category_name_hotel">Hotel</string>
+    <string name="category_name_parking">Parking</string>
+    <string name="category_name_plane">Plane</string>
+    <string name="category_name_taxi">Taxi</string>
+    <string name="category_name_utilities">Utilities</string>
+    <string name="category_name_cleaning">Cleaning</string>
+    <string name="category_name_electricity">Electricity</string>
+    <string name="category_name_heat_gas">Heat/Gas</string>
+    <string name="category_name_trash">Trash</string>
+    <string name="category_name_tv_phone_internet">TV/Phone/Internet</string>
+    <string name="category_name_water">Water</string>
+</resources>
