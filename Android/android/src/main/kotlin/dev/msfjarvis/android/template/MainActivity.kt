@@ -27,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,17 +61,36 @@ import dev.msfjarvis.android.template.detail.GroupDetailScreen
 import dev.msfjarvis.android.template.detail.GroupDetailStrings
 import dev.msfjarvis.android.template.detail.GroupDetailViewModel
 import dev.msfjarvis.android.template.detail.formatAmount
+import dev.msfjarvis.android.template.expense.detail.ExpenseDetailRoute
+import dev.msfjarvis.android.template.expense.detail.ExpenseDetailStrings
+import dev.msfjarvis.android.template.expense.detail.ExpenseDetailViewModel
+import dev.msfjarvis.android.template.expense.detail.HttpsExpenseDetailApi
 import dev.msfjarvis.android.template.expense.entry.ExpenseEntryRoute
 import dev.msfjarvis.android.template.expense.entry.ExpenseEntryViewModel
 import dev.msfjarvis.android.template.expense.ui.ExpenseFormStrings
+import dev.msfjarvis.android.template.identity.ActiveParticipant
+import dev.msfjarvis.android.template.identity.ActiveParticipantScreen
+import dev.msfjarvis.android.template.identity.ActiveParticipantStrings
+import dev.msfjarvis.android.template.identity.IdentityParticipant
 import dev.msfjarvis.android.template.qr.ScanGroupQrScreen
 import dev.msfjarvis.android.template.qr.ScanGroupQrStrings
 import dev.msfjarvis.android.template.ui.GroupsListScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable private data class ExpenseRoute(val instance: String, val group: GroupDetail) : NavKey
+
+@Serializable
+private data class IdentityRoute(val instance: String, val group: GroupDetail) : NavKey
+
+@Serializable
+private data class ExpenseDetailDestination(
+  val instance: String,
+  val group: GroupDetail,
+  val expenseId: String,
+) : NavKey
 
 @Serializable private data object GroupsRoute : NavKey
 
@@ -158,10 +179,12 @@ private fun ActivityRouteScreen(route: ActivityRoute, onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FinanceRouteScreen(route: FinanceRoute, onBack: () -> Unit) {
+private fun FinanceRouteScreen(route: FinanceRoute, groups: GroupsViewModel, onBack: () -> Unit) {
   val error = stringResource(R.string.detail_load_error)
   val model: GroupFinanceViewModel = viewModel {
-    GroupFinanceViewModel(route.instance, route.groupId, error)
+    GroupFinanceViewModel(route.instance, route.groupId, error) { group ->
+      groups.actorId(route.instance, route.groupId, group.participants.map { it.id })
+    }
   }
   val state by model.state.collectAsStateWithLifecycle()
   val labels =
@@ -214,6 +237,50 @@ private fun FinanceRouteScreen(route: FinanceRoute, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().padding(padding),
       )
   }
+}
+
+@Composable
+private fun expenseDetailLabels(): ExpenseDetailStrings {
+  val context = LocalContext.current
+  val evenly = stringResource(R.string.expense_evenly)
+  val shares = stringResource(R.string.expense_shares)
+  val percentage = stringResource(R.string.expense_percentage)
+  val amount = stringResource(R.string.expense_amount)
+  return ExpenseDetailStrings(
+    title = stringResource(R.string.expense_detail),
+    loading = stringResource(R.string.common_loading),
+    retry = stringResource(R.string.groups_try_again),
+    amount = amount,
+    date = stringResource(R.string.expense_date),
+    category = stringResource(R.string.expense_category),
+    paidBy = stringResource(R.string.expense_paid_by),
+    paidFor = stringResource(R.string.expense_paid_for),
+    notes = stringResource(R.string.expense_notes),
+    reimbursement = stringResource(R.string.expense_reimbursement),
+    splitMode = stringResource(R.string.expense_split),
+    documents = stringResource(R.string.expense_documents),
+    delete = stringResource(R.string.expense_delete),
+    deleting = stringResource(R.string.expense_deleting),
+    deleteTitle = stringResource(R.string.expense_delete_title),
+    deleteMessage = stringResource(R.string.expense_delete_message),
+    cancel = stringResource(R.string.groups_cancel),
+    confirmDelete = stringResource(R.string.expense_delete),
+    error = stringResource(R.string.expense_detail_error),
+    document = { width, height ->
+      context.getString(R.string.expense_document_size, width, height)
+    },
+    participant = { it },
+    categoryValue = { it },
+    splitModeValue = {
+      when (it) {
+        "EVENLY" -> evenly
+        "BY_SHARES" -> shares
+        "BY_PERCENTAGE" -> percentage
+        "BY_AMOUNT" -> amount
+        else -> it
+      }
+    },
+  )
 }
 
 @Composable
@@ -397,26 +464,159 @@ private fun SpliitNavigation() {
                 },
               )
           }
+        is ExpenseDetailDestination ->
+          NavEntry(route) {
+            val actor by
+              produceState<Result<String?>?>(initialValue = null, route) {
+                value =
+                  try {
+                    Result.success(
+                      groups.actorId(
+                        route.instance,
+                        route.group.id,
+                        route.group.participants.map { it.id },
+                      )
+                    )
+                  } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                  } catch (error: Exception) {
+                    Result.failure(error)
+                  }
+              }
+            if (actor?.isSuccess == true) {
+              val vm: ExpenseDetailViewModel = viewModel {
+                ExpenseDetailViewModel(
+                  groupId = route.group.id,
+                  expenseId = route.expenseId,
+                  actorId = actor?.getOrNull(),
+                  api = HttpsExpenseDetailApi(route.instance),
+                )
+              }
+              ExpenseDetailRoute(
+                viewModel = vm,
+                participants = route.group.participants,
+                currency = route.group.currency,
+                currencyCode = route.group.currencyCode,
+                strings = expenseDetailLabels(),
+                onBack = { backStack.removeLastOrNull() },
+                onDeleted = {
+                  backStack.removeLastOrNull()
+                  backStack.removeLastOrNull()
+                  backStack.add(GroupRoute(route.instance, route.group.id))
+                },
+              )
+            } else if (actor?.isFailure == true) Text(stringResource(R.string.groups_storage_error))
+            else Text(stringResource(R.string.common_loading))
+          }
+        is IdentityRoute ->
+          NavEntry(route) {
+            val scope = rememberCoroutineScope()
+            var failed by remember { mutableStateOf(false) }
+            val selection by
+              produceState<Result<ActiveParticipant?>?>(initialValue = null, route) {
+                value =
+                  try {
+                    Result.success(
+                      groups.identity(
+                        route.instance,
+                        route.group.id,
+                        route.group.participants.map { it.id },
+                      )
+                    )
+                  } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                  } catch (error: Exception) {
+                    Result.failure(error)
+                  }
+              }
+            if (selection?.isSuccess == true) {
+              ActiveParticipantScreen(
+                participants = route.group.participants.map { IdentityParticipant(it.id, it.name) },
+                selection = selection?.getOrNull(),
+                onSelect = { selected ->
+                  scope.launch {
+                    try {
+                      groups.setIdentity(route.instance, route.group.id, selected)
+                      backStack.removeLastOrNull()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                      throw cancelled
+                    } catch (_: Exception) {
+                      failed = true
+                    }
+                  }
+                },
+                onCancel = { backStack.removeLastOrNull() },
+                strings =
+                  ActiveParticipantStrings(
+                    title = R.string.identity_title,
+                    nobody = R.string.identity_nobody,
+                    localPrivacyNote = R.string.identity_privacy,
+                    sharedPhoneNote = R.string.identity_shared,
+                    cancel = R.string.groups_cancel,
+                  ),
+              )
+            } else if (selection?.isFailure == true) {
+              Text(stringResource(R.string.groups_storage_error))
+            } else {
+              Text(stringResource(R.string.common_loading))
+            }
+            if (failed)
+              AlertDialog(
+                onDismissRequest = { failed = false },
+                title = { Text(stringResource(R.string.identity_title)) },
+                text = { Text(stringResource(R.string.groups_storage_error)) },
+                confirmButton = {
+                  TextButton(onClick = { failed = false }) {
+                    Text(stringResource(R.string.groups_cancel))
+                  }
+                },
+              )
+          }
         is ExpenseRoute ->
           NavEntry(route) {
-            val entry: ExpenseEntryViewModel = viewModel {
-              ExpenseEntryViewModel(
+            val actor by
+              produceState<Result<String?>?>(initialValue = null, route) {
+                value =
+                  try {
+                    Result.success(
+                      groups.actorId(
+                        route.instance,
+                        route.group.id,
+                        route.group.participants.map { it.id },
+                      )
+                    )
+                  } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                  } catch (error: Exception) {
+                    Result.failure(error)
+                  }
+              }
+            if (actor?.isSuccess == true) {
+              val entry: ExpenseEntryViewModel = viewModel {
+                ExpenseEntryViewModel(
+                  instanceUrl = route.instance,
+                  groupId = route.group.id,
+                  participants = route.group.participants,
+                  groupCurrencyCode = route.group.currencyCode,
+                  actorId = actor?.getOrNull(),
+                )
+              }
+              ExpenseEntryRoute(
+                viewModel = entry,
                 instanceUrl = route.instance,
-                groupId = route.group.id,
-                participants = route.group.participants,
-                groupCurrencyCode = route.group.currencyCode,
+                strings = expenseLabels(),
+                onCancel = { backStack.removeLastOrNull() },
+                onCreated = {
+                  backStack.removeLastOrNull()
+                  backStack.removeLastOrNull()
+                  backStack.add(GroupRoute(route.instance, route.group.id))
+                },
               )
+            } else if (actor?.isFailure == true) {
+              Text(stringResource(R.string.groups_storage_error))
+            } else {
+              Text(stringResource(R.string.common_loading))
             }
-            ExpenseEntryRoute(
-              viewModel = entry,
-              strings = expenseLabels(),
-              onCancel = { backStack.removeLastOrNull() },
-              onCreated = {
-                backStack.removeLastOrNull()
-                backStack.removeLastOrNull()
-                backStack.add(GroupRoute(route.instance, route.group.id))
-              },
-            )
           }
         is GroupRoute ->
           NavEntry(route) {
@@ -446,6 +646,12 @@ private fun SpliitNavigation() {
               onBack = { backStack.removeLastOrNull() },
               onRefresh = model::refresh,
               onLoadMore = model::loadMore,
+              onExpenseClick =
+                state.value.group?.let { group ->
+                  { expense ->
+                    backStack.add(ExpenseDetailDestination(route.instance, group, expense.id))
+                  }
+                },
               onAddExpense =
                 state.value.group?.let { group ->
                   { backStack.add(ExpenseRoute(route.instance, group)) }
@@ -453,16 +659,23 @@ private fun SpliitNavigation() {
               onBalances = { backStack.add(FinanceRoute(route.instance, route.groupId, false)) },
               onTotals = { backStack.add(FinanceRoute(route.instance, route.groupId, true)) },
               onActivity = { backStack.add(ActivityRoute(route.instance, route.groupId)) },
+              onIdentity =
+                state.value.group?.let { group ->
+                  { backStack.add(IdentityRoute(route.instance, group)) }
+                },
               strings =
                 labels.copy(
                   balances = stringResource(R.string.finance_balances),
                   totals = stringResource(R.string.finance_totals),
                   activity = stringResource(R.string.finance_activity),
+                  identity = stringResource(R.string.identity_title),
                 ),
             )
           }
         is FinanceRoute ->
-          NavEntry(route) { FinanceRouteScreen(route, onBack = { backStack.removeLastOrNull() }) }
+          NavEntry(route) {
+            FinanceRouteScreen(route, groups, onBack = { backStack.removeLastOrNull() })
+          }
         is ActivityRoute ->
           NavEntry(route) { ActivityRouteScreen(route, onBack = { backStack.removeLastOrNull() }) }
         else -> error("Unknown route: $route")

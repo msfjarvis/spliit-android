@@ -7,8 +7,6 @@
 package dev.msfjarvis.android.template.expense.transport
 
 import java.math.BigDecimal
-import java.time.Instant
-import java.time.format.DateTimeFormatter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -44,7 +42,7 @@ data class ExpenseDocument(val id: String, val url: String, val width: Int, val 
 
 @Serializable data class ExpenseParticipant(val id: String, val name: String)
 
-@Serializable data class ExpensePaidFor(val participantId: String, val shares: Int)
+@Serializable data class ExpensePaidFor(val participantId: String, val shares: Long)
 
 /** Decoded from the recorded `groups.expenses.get` response. Dates remain ISO-8601 strings. */
 @Serializable
@@ -52,7 +50,7 @@ data class ExpenseDetails(
   val id: String,
   val groupId: String,
   val title: String,
-  val amount: Int,
+  val amount: Long,
   val categoryId: Int,
   val category: ExpenseCategory? = null,
   val expenseDate: String,
@@ -65,80 +63,16 @@ data class ExpenseDetails(
   val notes: String? = null,
   val documents: List<ExpenseDocument> = emptyList(),
   val recurrenceRule: ExpenseRecurrenceRule? = null,
-  val originalAmount: Int? = null,
+  val originalAmount: Long? = null,
   val originalCurrency: String? = null,
   val conversionRate: String? = null,
 )
-
-data class ParticipantShareDraft(
-  val id: String,
-  val name: String,
-  val included: Boolean = false,
-  val valueText: String = "1",
-)
-
-/** Form state and exact wire payload semantics for create/update expense mutations. */
-data class ExpenseFormDraft(
-  val title: String,
-  val expenseDate: Instant,
-  val amount: Int,
-  val categoryId: Int = 0,
-  val paidById: String,
-  val splitMode: ExpenseSplitMode = ExpenseSplitMode.EVENLY,
-  val participants: List<ParticipantShareDraft>,
-  val saveDefaultSplittingOptions: Boolean = false,
-  val isReimbursement: Boolean = false,
-  val documents: List<ExpenseDocument> = emptyList(),
-  val notes: String? = null,
-  val recurrenceRule: ExpenseRecurrenceRule = ExpenseRecurrenceRule.NONE,
-  val originalAmount: Int? = null,
-  val originalCurrency: String? = null,
-  val conversionRate: String? = null,
-) {
-  fun formValues(): ExpenseFormValues {
-    require(title.isNotBlank() && amount >= 0 && paidById.isNotBlank())
-    val included = participants.filter { it.included }
-    require(included.isNotEmpty())
-    val shares = included.map { participant ->
-      val value =
-        participant.valueText.toBigDecimalOrNull()
-          ?: throw IllegalArgumentException("Invalid share for ${participant.id}")
-      val scaled =
-        when (splitMode) {
-          ExpenseSplitMode.BY_AMOUNT -> value
-          else -> value.movePointRight(2)
-        }
-      require(scaled.stripTrailingZeros().scale() <= 0) {
-        "Share must be representable as an integer"
-      }
-      ExpenseFormValues.PaidFor(participant.id, scaled.toInt())
-    }
-    if (splitMode == ExpenseSplitMode.BY_AMOUNT) require(shares.sumOf { it.shares } == amount)
-    return ExpenseFormValues(
-      title = title.trim(),
-      expenseDate = DateTimeFormatter.ISO_INSTANT.format(expenseDate),
-      amount = amount,
-      category = categoryId,
-      paidBy = paidById,
-      paidFor = shares,
-      splitMode = splitMode,
-      saveDefaultSplittingOptions = saveDefaultSplittingOptions,
-      isReimbursement = isReimbursement,
-      documents = documents,
-      notes = notes?.trim()?.ifEmpty { null },
-      recurrenceRule = recurrenceRule,
-      originalAmount = originalAmount,
-      originalCurrency = originalCurrency,
-      conversionRate = conversionRate,
-    )
-  }
-}
 
 @Serializable
 data class ExpenseFormValues(
   val title: String,
   val expenseDate: String,
-  val amount: Int,
+  val amount: Long,
   val category: Int,
   val paidBy: String,
   val paidFor: List<PaidFor>,
@@ -149,11 +83,11 @@ data class ExpenseFormValues(
   val notes: String? = null,
   val recurrenceRule: ExpenseRecurrenceRule,
   /** Null encodes explicitly; the amount and rate are omitted when absent. */
-  val originalAmount: Int? = null,
+  val originalAmount: Long? = null,
   val originalCurrency: String? = null,
   val conversionRate: String? = null,
 ) {
-  @Serializable data class PaidFor(val participant: String, val shares: Int)
+  @Serializable data class PaidFor(val participant: String, val shares: Long)
 
   fun toJsonObject() = buildJsonObject {
     put("title", JsonPrimitive(title))

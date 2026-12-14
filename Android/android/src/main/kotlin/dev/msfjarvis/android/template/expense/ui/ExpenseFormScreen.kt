@@ -121,6 +121,7 @@ fun ExpenseFormScreen(
   onCancel: () -> Unit,
   isSubmitting: Boolean = false,
   hasSaveError: Boolean = false,
+  receiptContent: @Composable () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var hasAttemptedSubmit by rememberSaveable { mutableStateOf(false) }
@@ -155,6 +156,7 @@ fun ExpenseFormScreen(
           .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      receiptContent()
       if (hasSaveError) Text(strings.saveError, color = MaterialTheme.colorScheme.error)
       OutlinedTextField(
         value = draft.title,

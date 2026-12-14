@@ -66,6 +66,7 @@ data class GroupDetailStrings(
   val balances: String = "Balances",
   val totals: String = "Totals",
   val activity: String = "Activity",
+  val identity: String = "Who are you?",
 )
 
 /**
@@ -83,6 +84,7 @@ fun GroupDetailScreen(
   onBalances: (() -> Unit)? = null,
   onTotals: (() -> Unit)? = null,
   onActivity: (() -> Unit)? = null,
+  onIdentity: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
   strings: GroupDetailStrings = GroupDetailStrings(),
 ) {
@@ -151,6 +153,10 @@ fun GroupDetailScreen(
           }
           item(key = "group-information") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+              if (onIdentity != null)
+                androidx.compose.material3.TextButton(onClick = onIdentity) {
+                  Text(strings.identity)
+                }
               group.information?.takeIf(String::isNotBlank)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.size(12.dp))

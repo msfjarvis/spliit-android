@@ -39,8 +39,8 @@ class ExpenseEntryViewModelTest {
         )
         .toExpenseFormValues()
 
-    assertEquals(1234, form.amount)
-    assertEquals(listOf(500, 734), form.paidFor.map { it.shares })
+    assertEquals(1234L, form.amount)
+    assertEquals(listOf(500L, 734L), form.paidFor.map { it.shares })
   }
 
   @Test
@@ -62,8 +62,8 @@ class ExpenseEntryViewModelTest {
         )
         .toExpenseFormValues()
 
-    assertEquals(12, values.amount)
-    assertEquals(125, values.paidFor.single().shares)
+    assertEquals(12L, values.amount)
+    assertEquals(125L, values.paidFor.single().shares)
   }
 
   @Test
@@ -86,8 +86,8 @@ class ExpenseEntryViewModelTest {
         )
         .toExpenseFormValues()
 
-    assertEquals(900, form.amount)
-    assertEquals(1000, form.originalAmount)
+    assertEquals(900L, form.amount)
+    assertEquals(1000L, form.originalAmount)
     assertEquals("USD", form.originalCurrency)
     assertEquals("0.9", form.conversionRate)
     assertEquals("2026-04-18T00:00:00.000Z", form.expenseDate)

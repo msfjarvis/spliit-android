@@ -28,6 +28,7 @@ class GroupFinanceViewModel(
   private val instance: String,
   private val groupId: String,
   private val errorMessage: String,
+  private val resolveActor: suspend (GroupDetail) -> String?,
 ) : ViewModel() {
   private val mutableState = MutableStateFlow(FinanceScreenState())
   val state = mutableState.asStateFlow()
@@ -85,7 +86,9 @@ class GroupFinanceViewModel(
         }
       }
       try {
-        val stats = withContext(Dispatchers.IO) { repository.stats(groupId) }
+        val group = requireNotNull(mutableState.value.group)
+        val actorId = resolveActor(group)
+        val stats = withContext(Dispatchers.IO) { repository.stats(groupId, actorId) }
         mutableState.update {
           it.copy(
             finance =

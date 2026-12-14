@@ -69,6 +69,27 @@ class ExpenseEntryViewModel(
   val state = mutableState.asStateFlow()
   private val expenseIds = ExpenseAttemptIds(idGenerator)
 
+  fun applyReceipt(scan: app.spliit.domain.receipt.ReceiptScan) {
+    mutableState.update { current ->
+      if (current.isSubmitting || current.created != null) current
+      else {
+        val format =
+          java.text.NumberFormat.getNumberInstance(current.draft.locale).apply {
+            isGroupingUsed = false
+            maximumFractionDigits = 3
+          }
+        current.copy(
+          draft =
+            current.draft.copy(
+              title = scan.title ?: current.draft.title,
+              amountText = scan.total?.let(format::format) ?: current.draft.amountText,
+            ),
+          expenseDate = scan.date ?: current.expenseDate,
+        )
+      }
+    }
+  }
+
   fun updateDraft(draft: ExpenseFormDraft) {
     mutableState.update {
       if (it.isSubmitting || it.created != null) it else it.copy(draft = draft, errorMessage = null)
@@ -89,12 +110,15 @@ class ExpenseEntryViewModel(
     }
   }
 
-  fun submit() {
+  fun submit(documents: List<ExpenseDocument> = emptyList()) {
     val current = mutableState.value
     if (current.isSubmitting || current.created != null) return
     mutableState.update { it.copy(showValidation = true, errorMessage = null) }
     if (!current.draft.isValid) return
-    val values = runCatching { current.toExpenseFormValues() }.getOrNull()
+    val values = runCatching {
+      current.toExpenseFormValues().copy(documents = documents)
+    }
+      .getOrNull()
     if (values == null) {
       mutableState.update {
         it.copy(errorMessage = "The expense could not be represented for the server.")
@@ -132,10 +156,10 @@ class ExpenseEntryViewModel(
 
 internal fun ExpenseEntryUiState.toExpenseFormValues(): ExpenseFormValues {
   val draft = draft
-  val amount = requireNotNull(draft.amountMinorUnits).toIntExact()
+  val amount = requireNotNull(draft.amountMinorUnits)
   val paidFor =
     draft.includedParticipants.map { participant ->
-      val shares = requireNotNull(draft.shareValue(participant)).toIntExact()
+      val shares = requireNotNull(draft.shareValue(participant))
       ExpenseFormValues.PaidFor(participant.id, shares)
     }
   return ExpenseFormValues(
@@ -153,13 +177,11 @@ internal fun ExpenseEntryUiState.toExpenseFormValues(): ExpenseFormValues {
     isReimbursement = isReimbursement,
     documents = emptyList<ExpenseDocument>(),
     recurrenceRule = ExpenseRecurrenceRule.NONE,
-    originalAmount = draft.originalAmountMinorUnits?.toIntExact(),
+    originalAmount = draft.originalAmountMinorUnits,
     originalCurrency = draft.originalCurrencyCode?.takeIf { draft.conversionRequired },
     conversionRate = draft.conversionRate?.toPlainString()?.takeIf { draft.conversionRequired },
   )
 }
-
-private fun Long.toIntExact(): Int = Math.toIntExact(this)
 
 private fun SplitMode.toTransport(): ExpenseSplitMode =
   when (this) {
