@@ -31,12 +31,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.msfjarvis.android.template.categories.ExpenseCategoryName
 import dev.msfjarvis.android.template.detail.GroupParticipant
 import dev.msfjarvis.android.template.detail.formatAmount
-import java.time.Instant
-import java.time.ZoneId
+import dev.msfjarvis.android.template.expense.date.ExpenseDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -55,6 +56,7 @@ data class ExpenseDetailStrings(
   val reimbursement: String,
   val splitMode: String,
   val documents: String,
+  val edit: String,
   val delete: String,
   val deleting: String,
   val deleteTitle: String,
@@ -82,6 +84,7 @@ fun ExpenseDetailScreen(
   onRequestDelete: () -> Unit,
   onConfirmDelete: () -> Unit,
   onCancelDelete: () -> Unit,
+  onEdit: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -97,6 +100,9 @@ fun ExpenseDetailScreen(
         },
         navigationIcon = { IconButton(onClick = onBack) { Text("‹") } },
         actions = {
+          TextButton(onClick = onEdit, enabled = state.expense != null && !state.isDeleting) {
+            Text(strings.edit, maxLines = 1)
+          }
           TextButton(
             onClick = onRequestDelete,
             enabled = state.expense != null && !state.isDeleting,
@@ -147,7 +153,19 @@ fun ExpenseDetailScreen(
           )
           HorizontalDivider()
           DetailRow(strings.date, displayDate(expense.expenseDate))
-          DetailRow(strings.category, strings.categoryValue(expense.category?.name.orEmpty()))
+          val category = expense.category
+          DetailRow(
+            strings.category,
+            strings.categoryValue(
+              if (category == null) ""
+              else
+                ExpenseCategoryName.name(
+                  LocalContext.current.resources,
+                  category.grouping,
+                  category.name,
+                )
+            ),
+          )
           DetailRow(strings.paidBy, expense.paidBy.name)
           if (expense.isReimbursement) {
             Text(strings.reimbursement, color = MaterialTheme.colorScheme.primary)
@@ -227,7 +245,7 @@ private fun DetailRow(label: String, value: String) {
 }
 
 private fun displayDate(value: String): String = runCatching {
-  val date = Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate()
+  val date = ExpenseDate.fromWire(value)
   date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
 }
   .getOrDefault(value)

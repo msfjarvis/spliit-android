@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.msfjarvis.android.template.detail.GroupParticipant
+import dev.msfjarvis.android.template.expense.transport.ExpenseDetails
 
 /** Lifecycle-aware wiring between the expense state holder and its state-driven screen. */
 @Composable
@@ -21,6 +22,7 @@ fun ExpenseDetailRoute(
   strings: ExpenseDetailStrings,
   onBack: () -> Unit,
   onDeleted: () -> Unit,
+  onEdit: (ExpenseDetails) -> Unit,
 ) {
   val state = viewModel.state.collectAsStateWithLifecycle().value
   LaunchedEffect(state.deleted) {
@@ -40,5 +42,6 @@ fun ExpenseDetailRoute(
     onRequestDelete = viewModel::requestDelete,
     onConfirmDelete = viewModel::confirmDelete,
     onCancelDelete = viewModel::cancelDelete,
+    onEdit = { state.expense?.let(onEdit) },
   )
 }

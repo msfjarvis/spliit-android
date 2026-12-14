@@ -30,19 +30,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.msfjarvis.android.template.categories.ExpenseCategoryName
+import dev.msfjarvis.android.template.expense.date.ExpenseDate
 import java.math.BigDecimal
 import java.text.NumberFormat
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Currency
 import java.util.Locale
 
 data class GroupDetailUiState(
   val group: GroupDetail? = null,
+  val participantsWithExpenses: List<String> = emptyList(),
   val expenses: List<ExpenseListItem> = emptyList(),
   val isLoading: Boolean = false,
   val isRefreshing: Boolean = false,
@@ -67,6 +68,9 @@ data class GroupDetailStrings(
   val totals: String = "Totals",
   val activity: String = "Activity",
   val identity: String = "Who are you?",
+  val editGroup: String = "Edit group",
+  val share: String = "Share",
+  val search: String = "Search",
 )
 
 /**
@@ -85,6 +89,9 @@ fun GroupDetailScreen(
   onTotals: (() -> Unit)? = null,
   onActivity: (() -> Unit)? = null,
   onIdentity: (() -> Unit)? = null,
+  onEditGroup: (() -> Unit)? = null,
+  onShare: (() -> Unit)? = null,
+  onSearch: (() -> Unit)? = null,
   modifier: Modifier = Modifier,
   strings: GroupDetailStrings = GroupDetailStrings(),
 ) {
@@ -153,6 +160,14 @@ fun GroupDetailScreen(
           }
           item(key = "group-information") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+              if (onSearch != null)
+                androidx.compose.material3.TextButton(onClick = onSearch) { Text(strings.search) }
+              if (onShare != null)
+                androidx.compose.material3.TextButton(onClick = onShare) { Text(strings.share) }
+              if (onEditGroup != null)
+                androidx.compose.material3.TextButton(onClick = onEditGroup) {
+                  Text(strings.editGroup)
+                }
               if (onIdentity != null)
                 androidx.compose.material3.TextButton(onClick = onIdentity) {
                   Text(strings.identity)
@@ -246,7 +261,9 @@ private fun ExpenseRow(
         listOfNotNull(
             strings.expenseDate(displayDate(expense.expenseDate)),
             strings.paidBy(expense.paidBy.name),
-            expense.category?.name,
+            expense.category?.let {
+              ExpenseCategoryName.name(LocalContext.current.resources, it.grouping, it.name)
+            },
             if (expense.isReimbursement) strings.reimbursed else null,
           )
           .joinToString(" · "),
@@ -267,11 +284,8 @@ private fun ExpenseRow(
   HorizontalDivider()
 }
 
-private fun displayDate(value: String): String = runCatching {
-  val date = runCatching {
-    Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate()
-  }
-    .getOrElse { LocalDate.parse(value.take(10)) }
+internal fun displayDate(value: String): String = runCatching {
+  val date = ExpenseDate.fromWire(value)
   date.format(
     DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
       .withLocale(Locale.getDefault())

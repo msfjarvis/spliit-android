@@ -60,6 +60,10 @@ data class ExpenseFormStrings(
   val title: String = "New expense",
   val expenseTitle: String = "What was it for?",
   val amount: String = "Amount",
+  val originalCurrency: String = "Paid in currency (ISO code, optional)",
+  val originalAmount: String = "Original amount",
+  val conversionRate: String = "Exchange rate",
+  val invalidCurrency: String = "Enter a valid currency code.",
   val date: String = "Date",
   val paidBy: String = "Paid by",
   val paidFor: String = "Paid for",
@@ -72,6 +76,7 @@ data class ExpenseFormStrings(
   val byAmount: String = "Amount",
   val amountUnit: String = "Amount",
   val reimbursement: String = "This is a reimbursement",
+  val saveAsDefault: String = "Save this split as the group default",
   val submit: String = "Save",
   val saving: String = "Saving…",
   val saveError: String = "Could not save the expense. Try again.",
@@ -114,6 +119,9 @@ fun ExpenseFormScreen(
   expenseDate: LocalDate,
   isReimbursement: Boolean,
   strings: ExpenseFormStrings,
+  saveAsDefault: Boolean = false,
+  showSaveAsDefault: Boolean = false,
+  onSaveAsDefaultChange: (Boolean) -> Unit = {},
   onDraftChange: (ExpenseFormDraft) -> Unit,
   onExpenseDateChange: (LocalDate) -> Unit,
   onReimbursementChange: (Boolean) -> Unit,
@@ -122,11 +130,16 @@ fun ExpenseFormScreen(
   isSubmitting: Boolean = false,
   hasSaveError: Boolean = false,
   receiptContent: @Composable () -> Unit = {},
+  additionalContent: @Composable () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var hasAttemptedSubmit by rememberSaveable { mutableStateOf(false) }
   var payerMenuExpanded by remember { mutableStateOf(false) }
   var datePickerVisible by remember { mutableStateOf(false) }
+  val currencyInput = draft.originalCurrencyCode.orEmpty().trim()
+  val invalidCurrency =
+    currencyInput.isNotEmpty() &&
+      runCatching { java.util.Currency.getInstance(currencyInput.uppercase(Locale.ROOT)) }.isFailure
 
   Scaffold(
     modifier = modifier,
@@ -136,7 +149,7 @@ fun ExpenseFormScreen(
         navigationIcon = { TextButton(onClick = onCancel) { Text(strings.cancel) } },
         actions = {
           Button(
-            enabled = !isSubmitting,
+            enabled = !isSubmitting && !invalidCurrency,
             onClick = {
               hasAttemptedSubmit = true
               if (draft.isValid) onSubmit()
@@ -171,15 +184,38 @@ fun ExpenseFormScreen(
         strings.titleTooShort,
       )
 
+      if (draft.groupCurrencyCode != null) {
+        OutlinedTextField(
+          value = draft.originalCurrencyCode.orEmpty(),
+          onValueChange = { onDraftChange(draft.copy(originalCurrencyCode = it)) },
+          label = { Text(strings.originalCurrency) },
+          modifier = Modifier.fillMaxWidth(),
+          singleLine = true,
+          isError = invalidCurrency,
+        )
+        if (invalidCurrency) Text(strings.invalidCurrency, color = MaterialTheme.colorScheme.error)
+      }
       OutlinedTextField(
-        value = draft.amountText,
-        onValueChange = { onDraftChange(draft.copy(amountText = it)) },
-        label = { Text(strings.amount) },
+        value = if (draft.conversionRequired) draft.originalAmountText else draft.amountText,
+        onValueChange = {
+          if (draft.conversionRequired) onDraftChange(draft.copy(originalAmountText = it))
+          else onDraftChange(draft.copy(amountText = it))
+        },
+        label = { Text(if (draft.conversionRequired) strings.originalAmount else strings.amount) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         isError = hasAttemptedSubmit && draft.problems.any(::isAmountProblem),
       )
+      if (draft.conversionRequired)
+        OutlinedTextField(
+          value = draft.conversionRateText,
+          onValueChange = { onDraftChange(draft.copy(conversionRateText = it)) },
+          label = { Text(strings.conversionRate) },
+          modifier = Modifier.fillMaxWidth(),
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+          singleLine = true,
+        )
       if (hasAttemptedSubmit)
         draft.problems.firstOrNull(::isAmountProblem)?.let {
           Text(
@@ -189,6 +225,7 @@ fun ExpenseFormScreen(
           )
         }
 
+      additionalContent()
       TextButton(onClick = { datePickerVisible = true }) {
         Text(strings.datedLabel(strings.date, strings.dateLabel(expenseDate)))
       }
@@ -294,6 +331,15 @@ fun ExpenseFormScreen(
           onCheckedChange = onReimbursementChange,
         )
         Text(strings.reimbursement)
+      }
+      if (showSaveAsDefault) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          androidx.compose.material3.Checkbox(
+            checked = saveAsDefault,
+            onCheckedChange = onSaveAsDefaultChange,
+          )
+          Text(strings.saveAsDefault)
+        }
       }
       Spacer(Modifier.size(8.dp))
     }

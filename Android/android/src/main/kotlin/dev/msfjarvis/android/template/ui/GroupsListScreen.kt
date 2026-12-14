@@ -81,6 +81,7 @@ fun GroupsListScreen(
   onRefresh: () -> Unit,
   onAddGroupUrl: (String) -> Unit,
   onCreateGroup: () -> Unit,
+  onSettings: () -> Unit,
   onScanGroup: () -> Unit,
   onOpenGroup: (GroupListItem) -> Unit,
   onStar: (GroupListItem) -> Unit,
@@ -96,6 +97,9 @@ fun GroupsListScreen(
       TopAppBar(
         title = { Text(stringResource(R.string.groups_title)) },
         actions = {
+          TextButton(onClick = onSettings) {
+            Text(stringResource(R.string.settings_title), maxLines = 1)
+          }
           TextButton(onClick = onCreateGroup) {
             Text(stringResource(R.string.create_group), maxLines = 1)
           }
@@ -367,6 +371,7 @@ private fun GroupsListScreenPreview() {
       onRefresh = {},
       onAddGroupUrl = {},
       onCreateGroup = {},
+      onSettings = {},
       onScanGroup = {},
       onOpenGroup = {},
       onStar = {},

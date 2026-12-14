@@ -44,6 +44,7 @@ class GroupDetailViewModel(
           mutableState.update {
             it.copy(
               group = group.group,
+              participantsWithExpenses = group.participantsWithExpenses,
               expenses = page.expenses,
               hasMore = page.hasMore,
               isLoading = false,
