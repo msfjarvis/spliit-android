@@ -21,6 +21,26 @@ import org.junit.jupiter.api.Test
 
 class DocumentUploadStateHolderTest {
   @Test
+  fun editingStartsWithExistingDocumentsAndRemovesOnlyTheSelectedOne() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    try {
+      val first = ExpenseDocument("one", "https://example.com/1", 100, 200)
+      val second = ExpenseDocument("two", "https://example.com/2", 300, 400)
+      val holder =
+        DocumentUploadStateHolder(
+          prepareImage = { null },
+          uploadImage = { error("not called") },
+          scope = scope,
+          initialDocuments = listOf(first, second),
+        )
+      holder.remove("one")
+      assertEquals(listOf(second), holder.state.value.documents)
+    } finally {
+      scope.cancel()
+    }
+  }
+
+  @Test
   fun successfulUploadAddsServerUrlAndPreparedDimensions() = runBlocking {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     try {

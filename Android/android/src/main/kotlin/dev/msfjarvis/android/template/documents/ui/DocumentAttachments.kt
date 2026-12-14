@@ -88,8 +88,9 @@ internal constructor(
   private val uploadImage: suspend (ByteArray) -> String,
   private val scope: CoroutineScope,
   private val newId: () -> String = DocumentDocumentId::generate,
+  initialDocuments: List<ExpenseDocument> = emptyList(),
 ) {
-  private val mutableState = MutableStateFlow(DocumentAttachmentState())
+  private val mutableState = MutableStateFlow(DocumentAttachmentState(documents = initialDocuments))
   val state = mutableState.asStateFlow()
   private var activeUploads = 0
 
@@ -190,16 +191,23 @@ fun DocumentAttachments(
 
 /** Builds a form-scoped holder using the existing [DocumentUploader]. */
 @Composable
-fun rememberDocumentUploadStateHolder(instanceUrl: String): DocumentUploadStateHolder {
+fun rememberDocumentUploadStateHolder(
+  instanceUrl: String,
+  initialDocuments: List<ExpenseDocument> = emptyList(),
+): DocumentUploadStateHolder {
   val context = LocalContext.current.applicationContext
   val owner: DocumentUploadViewModel =
     viewModel(key = "documents:$instanceUrl") {
-      DocumentUploadViewModel(context, instanceUrl)
+      DocumentUploadViewModel(context, instanceUrl, initialDocuments)
     }
   return owner.holder
 }
 
-private class DocumentUploadViewModel(context: Context, instanceUrl: String) : ViewModel() {
+private class DocumentUploadViewModel(
+  context: Context,
+  instanceUrl: String,
+  initialDocuments: List<ExpenseDocument>,
+) : ViewModel() {
   private val preparer = AndroidDocumentImagePreparation(context.applicationContext.contentResolver)
   val holder =
     DocumentUploadStateHolder(
@@ -208,6 +216,7 @@ private class DocumentUploadViewModel(context: Context, instanceUrl: String) : V
         withContext(Dispatchers.IO) { DocumentUploader(instanceUrl).upload(bytes) }
       },
       scope = viewModelScope,
+      initialDocuments = initialDocuments,
     )
 }
 
