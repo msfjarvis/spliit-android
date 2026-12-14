@@ -114,6 +114,55 @@ class ExpenseEditDraftTest {
   }
 
   @Test
+  fun nonCurrencyEditsPreserveConvertedValuesWhenGroupHasNoIsoCurrency() {
+    val loaded =
+      ExpenseEditDraft.from(
+        expense().copy(amount = 3_697, originalAmount = 4_000, conversionRate = "0.9241"),
+        participants,
+        groupCurrencyCode = null,
+        locale = Locale.US,
+      )
+    val edit =
+      loaded.copy(
+        draft = loaded.draft.copy(title = "Updated dinner"),
+        categoryId = 31,
+        notes = "Updated notes",
+      )
+
+    assertEquals("36.97", edit.draft.amountText)
+    assertEquals("40", edit.draft.originalAmountText)
+    assertEquals("0.9241", edit.draft.conversionRateText)
+
+    val values = edit.formValues()
+    assertEquals(3_697L, values.amount)
+    assertEquals(4_000L, values.originalAmount)
+    assertEquals("EUR", values.originalCurrency)
+    assertEquals("0.9241", values.conversionRate)
+    assertEquals("Updated dinner", values.title)
+    assertEquals(31, values.category)
+    assertEquals("Updated notes", values.notes)
+  }
+
+  @Test
+  fun explicitlyClearingConversionCurrencyClearsMetadataForGroupWithoutIsoCurrency() {
+    val loaded =
+      ExpenseEditDraft.from(
+        expense().copy(amount = 3_697, originalAmount = 4_000, conversionRate = "0.9241"),
+        participants,
+        groupCurrencyCode = null,
+        locale = Locale.US,
+      )
+    val edit = loaded.copy(draft = loaded.draft.copy(originalCurrencyCode = null))
+
+    val values = edit.formValues()
+    assertEquals(3_697L, values.amount)
+    val json = values.toJsonObject()
+    assertEquals("null", json.getValue("originalCurrency").toString())
+    assertFalse(json.containsKey("originalAmount"))
+    assertFalse(json.containsKey("conversionRate"))
+  }
+
+  @Test
   fun convertedEditUsesFrenchDecimalSeparatorButSavesCanonicalRate() {
     val expense =
       expense()

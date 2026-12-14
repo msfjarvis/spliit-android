@@ -7,15 +7,24 @@
 package dev.msfjarvis.android.template.expense.transport
 
 import java.math.BigDecimal
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 enum class ExpenseSplitMode {
@@ -65,8 +74,23 @@ data class ExpenseDetails(
   val recurrenceRule: ExpenseRecurrenceRule? = null,
   val originalAmount: Long? = null,
   val originalCurrency: String? = null,
-  val conversionRate: String? = null,
+  @Serializable(with = DecimalStringSerializer::class) val conversionRate: String? = null,
 )
+
+object DecimalStringSerializer : KSerializer<String> {
+  override val descriptor: SerialDescriptor =
+    PrimitiveSerialDescriptor("DecimalString", PrimitiveKind.STRING)
+
+  override fun deserialize(decoder: Decoder): String {
+    val value =
+      if (decoder is JsonDecoder) decoder.decodeJsonElement().jsonPrimitive.content
+      else decoder.decodeString()
+    if (value.toBigDecimalOrNull() == null) throw SerializationException("Invalid decimal")
+    return value
+  }
+
+  override fun serialize(encoder: Encoder, value: String) = encoder.encodeString(value)
+}
 
 @Serializable
 data class ExpenseFormValues(

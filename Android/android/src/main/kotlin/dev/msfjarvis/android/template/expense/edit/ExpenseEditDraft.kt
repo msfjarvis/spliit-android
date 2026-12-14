@@ -18,6 +18,28 @@ import dev.msfjarvis.android.template.expense.transport.ExpenseSplitMode
 import java.math.BigDecimal
 import java.util.Locale
 
+/**
+ * A converted expense's server-owned amounts, kept so that editing an unrelated field cannot
+ * recompute or drop them. Only taken from the record when the group itself has no ISO code.
+ * Bookkeeping for [ExpenseEditDraft]; nothing else is meant to construct one.
+ */
+data class PreservedConversion(
+  val amount: Long,
+  val originalAmount: Long?,
+  val originalCurrency: String,
+  val conversionRate: String?,
+  val amountText: String,
+  val originalAmountText: String,
+  val originalCurrencyCode: String?,
+  val conversionRateText: String,
+) {
+  fun matches(draft: ExpenseFormDraft): Boolean =
+    draft.amountText == amountText &&
+      draft.originalAmountText == originalAmountText &&
+      draft.originalCurrencyCode == originalCurrencyCode &&
+      draft.conversionRateText == conversionRateText
+}
+
 /** All server-owned expense fields needed to edit and round-trip the existing record. */
 data class ExpenseEditDraft(
   val expenseId: String,
@@ -28,6 +50,7 @@ data class ExpenseEditDraft(
   val notes: String?,
   val documents: List<ExpenseDocument>,
   val recurrenceRule: ExpenseRecurrenceRule,
+  private val preservedConversion: PreservedConversion? = null,
 ) {
   /** Build a complete update payload, retaining fields not represented by [ExpenseFormDraft]. */
   fun formValues(): ExpenseFormValues {
@@ -39,10 +62,13 @@ data class ExpenseEditDraft(
         ExpenseFormValues.PaidFor(participant.id, requireNotNull(draft.shareValue(participant)))
       }
     val trimmedNotes = notes?.trim()
+    val untouchedConversion = preservedConversion?.takeIf {
+      it.matches(draft) && draft.groupCurrencyCode == null
+    }
     return ExpenseFormValues(
       title = draft.title.trim(),
       expenseDate = expenseDate,
-      amount = amount,
+      amount = untouchedConversion?.amount ?: amount,
       category = categoryId,
       paidBy = paidBy,
       paidFor = paidFor,
@@ -54,14 +80,17 @@ data class ExpenseEditDraft(
       recurrenceRule = recurrenceRule,
       // `originalCurrency: null` is explicitly encoded to clear a prior conversion. The amount
       // and rate are omitted when absent, matching the server schema's accepted clearing rules.
-      originalAmount = draft.originalAmountMinorUnits.takeIf { draft.conversionRequired },
+      originalAmount =
+        untouchedConversion?.originalAmount
+          ?: draft.originalAmountMinorUnits.takeIf { draft.conversionRequired },
       originalCurrency =
-        draft.originalCurrencyCode
-          ?.let { ExpenseFormDraft.normalizedCode(it) }
-          .takeIf {
-            draft.conversionRequired
-          },
-      conversionRate = draft.conversionRate?.toPlainString().takeIf { draft.conversionRequired },
+        untouchedConversion?.originalCurrency
+          ?: draft.originalCurrencyCode
+            ?.let { ExpenseFormDraft.normalizedCode(it) }
+            .takeIf { draft.conversionRequired },
+      conversionRate =
+        untouchedConversion?.conversionRate
+          ?: draft.conversionRate?.toPlainString().takeIf { draft.conversionRequired },
     )
   }
 
@@ -127,6 +156,19 @@ data class ExpenseEditDraft(
         notes = expense.notes,
         documents = expense.documents.toList(),
         recurrenceRule = expense.recurrenceRule ?: ExpenseRecurrenceRule.NONE,
+        preservedConversion =
+          if (expense.originalCurrency != null && groupCurrencyCode == null) {
+            PreservedConversion(
+              amount = expense.amount,
+              originalAmount = expense.originalAmount,
+              originalCurrency = expense.originalCurrency,
+              conversionRate = expense.conversionRate,
+              amountText = draft.amountText,
+              originalAmountText = draft.originalAmountText,
+              originalCurrencyCode = draft.originalCurrencyCode,
+              conversionRateText = draft.conversionRateText,
+            )
+          } else null,
       )
     }
 

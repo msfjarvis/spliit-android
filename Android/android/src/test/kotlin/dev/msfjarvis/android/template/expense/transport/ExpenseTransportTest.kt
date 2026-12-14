@@ -25,6 +25,15 @@ class ExpenseTransportTest {
   }
 
   @Test
+  fun `expense conversion rate decodes numbers and decimal strings`() {
+    val fixture = checkNotNull(javaClass.getResource("/fixtures/expenses-get.json")).readText()
+    val numeric = fixture.replace("\"conversionRate\":null", "\"conversionRate\":0.9241")
+    val string = fixture.replace("\"conversionRate\":null", "\"conversionRate\":\"0.9241\"")
+    assertEquals("0.9241", SpliitExpenseEndpoints.decodeExpense(numeric).conversionRate)
+    assertEquals("0.9241", SpliitExpenseEndpoints.decodeExpense(string).conversionRate)
+  }
+
+  @Test
   fun `create response decodes the exact server expenseId shape`() {
     val response =
       SpliitExpenseEndpoints.decodeCreatedExpense(

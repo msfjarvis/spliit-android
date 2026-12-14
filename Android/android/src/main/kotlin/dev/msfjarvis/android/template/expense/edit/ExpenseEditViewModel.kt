@@ -10,13 +10,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.spliit.domain.expense.ExpenseFormDraft
 import dev.msfjarvis.android.template.detail.GroupDetail
+import dev.msfjarvis.android.template.expense.date.ExpenseDate
 import dev.msfjarvis.android.template.expense.transport.ExpenseDetails
 import dev.msfjarvis.android.template.expense.transport.ExpenseDocument
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +37,7 @@ class ExpenseEditViewModel(
   private val actorId: String?,
   private val api: ExpenseEditApi = HttpsExpenseEditApi(),
 ) : ViewModel() {
-  private val initialDate =
-    Instant.parse(expense.expenseDate).atZone(ZoneId.systemDefault()).toLocalDate()
+  private val initialDate = ExpenseDate.fromWire(expense.expenseDate)
   private val mutableState =
     MutableStateFlow(
       ExpenseEditUiState(
@@ -75,11 +71,7 @@ class ExpenseEditViewModel(
     val state = mutableState.value
     if (state.isSaving || state.saved || !state.edit.draft.isValid) return
     val date =
-      if (state.date == initialDate) state.edit.expenseDate
-      else
-        DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'")
-          .withZone(ZoneOffset.UTC)
-          .format(state.date.atStartOfDay().toInstant(ZoneOffset.UTC))
+      if (state.date == initialDate) state.edit.expenseDate else ExpenseDate.toWire(state.date)
     val values =
       try {
         state.edit.copy(expenseDate = date, documents = documents).formValues()
