@@ -1,0 +1,29 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<resources>
+    <string name="groups_title">Groups</string>
+    <string name="groups_refresh">Refresh</string>
+    <string name="groups_add_url">Add group</string>
+    <string name="groups_empty_title">Welcome to Spliit</string>
+    <string name="groups_empty_description">Add a group that was shared with you.</string>
+    <string name="groups_try_again">Try again</string>
+    <string name="groups_starred">Starred</string>
+    <string name="groups_recent">Recent groups</string>
+    <string name="groups_archived">Archived</string>
+    <plurals name="groups_participants"><item quantity="one">%d participant</item><item quantity="other">%d participants</item></plurals>
+    <string name="groups_created">Created %1$s</string>
+    <string name="groups_add_url_title">Add a group by link</string>
+    <string name="groups_url_label">Group URL</string>
+    <string name="groups_add">Add</string>
+    <string name="groups_cancel">Cancel</string>
+    <string name="app_name">Spliit</string>
+    <string name="groups_load_error">Couldn’t refresh some groups. Your saved groups are still available.</string>
+    <string name="groups_storage_error">Couldn’t read saved groups. Try again.</string>
+    <string name="groups_invalid_link">That doesn’t look like a Spliit group link.</string>
+    <string name="groups_not_found">No group was found for that link.</string>
+    <string name="groups_add_error">Couldn’t add this group. Check the link and try again.</string>
+</resources>

@@ -1,0 +1,117 @@
+/*
+ * Copyright © Harsh Shandilya.
+ * Use of this source code is governed by an MIT-style
+ * license that can be found in the LICENSE file or at
+ * https://opensource.org/licenses/MIT.
+ */
+package dev.msfjarvis.android.template.storage
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** A group the user has previously opened, keyed by its server and server-assigned ID. */
+data class RememberedGroup(
+  val instanceUrl: String,
+  val groupId: String,
+  val name: String,
+)
+
+private val Context.rememberedGroupsDataStore: DataStore<Preferences> by
+  preferencesDataStore(name = "remembered_groups")
+
+/** Durable storage for groups remembered on each Spliit instance. */
+class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
+
+  /** Adds a group if that instance/group pair is not already stored. */
+  suspend fun add(group: RememberedGroup): Boolean {
+    var added = false
+    dataStore.edit { preferences ->
+      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      if (groups.none { it.key == group.key }) {
+        preferences[GROUPS_KEY] = RememberedGroupsCodec.encode(groups + group)
+        added = true
+      }
+    }
+    return added
+  }
+
+  /** Replaces a saved group's data when its instance URL and group ID match. */
+  suspend fun update(group: RememberedGroup): Boolean {
+    var updated = false
+    dataStore.edit { preferences ->
+      val groups = preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+      val index = groups.indexOfFirst { it.key == group.key }
+      if (index >= 0) {
+        preferences[GROUPS_KEY] =
+          RememberedGroupsCodec.encode(groups.toMutableList().apply { set(index, group) })
+        updated = true
+      }
+    }
+    return updated
+  }
+
+  /** Returns the saved groups in insertion order. Read and decode failures are propagated. */
+  suspend fun list(): List<RememberedGroup> =
+    dataStore.data.first()[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty()
+
+  private val RememberedGroup.key: Pair<String, String>
+    get() = instanceUrl to groupId
+
+  companion object {
+    private val GROUPS_KEY = stringPreferencesKey("groups_json")
+
+    /** Creates a store backed by this application's remembered-groups DataStore. */
+    fun from(context: Context): RememberedGroupsStore =
+      RememberedGroupsStore(context.rememberedGroupsDataStore)
+  }
+}
+
+/**
+ * JSON encoding deliberately uses JsonElement APIs, so no serialization compiler plugin is needed.
+ */
+internal object RememberedGroupsCodec {
+  private val json = Json
+
+  fun encode(groups: List<RememberedGroup>): String =
+    json.encodeToString(
+      JsonElement.serializer(),
+      buildJsonArray {
+        groups.forEach { group ->
+          add(
+            buildJsonObject {
+              put("instanceUrl", JsonPrimitive(group.instanceUrl))
+              put("groupId", JsonPrimitive(group.groupId))
+              put("name", JsonPrimitive(group.name))
+            }
+          )
+        }
+      },
+    )
+
+  fun decode(value: String): List<RememberedGroup> =
+    json.parseToJsonElement(value).jsonArray.map { it.toRememberedGroup() }
+
+  private fun JsonElement.toRememberedGroup(): RememberedGroup {
+    val fields: JsonObject = jsonObject
+    return RememberedGroup(
+      instanceUrl = fields.getValue("instanceUrl").jsonPrimitive.content,
+      groupId = fields.getValue("groupId").jsonPrimitive.content,
+      name = fields.getValue("name").jsonPrimitive.content,
+    )
+  }
+}

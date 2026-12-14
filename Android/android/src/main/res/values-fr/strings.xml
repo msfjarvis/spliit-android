@@ -1,0 +1,29 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<resources>
+    <string name="groups_title">Groupes</string>
+    <string name="groups_refresh">Actualiser</string>
+    <string name="groups_add_url">Ajouter un groupe</string>
+    <string name="groups_empty_title">Bienvenue sur Spliit</string>
+    <string name="groups_empty_description">Ajoutez un groupe qui a été partagé avec vous.</string>
+    <string name="groups_try_again">Réessayer</string>
+    <string name="groups_starred">Favoris</string>
+    <string name="groups_recent">Groupes récents</string>
+    <string name="groups_archived">Archives</string>
+    <plurals name="groups_participants"><item quantity="one">%d participant</item><item quantity="other">%d participants</item></plurals>
+    <string name="groups_created">Créé le %1$s</string>
+    <string name="groups_add_url_title">Ajouter un groupe avec un lien</string>
+    <string name="groups_url_label">URL du groupe</string>
+    <string name="groups_add">Ajouter</string>
+    <string name="groups_cancel">Annuler</string>
+    <string name="app_name">Spliit</string>
+    <string name="groups_load_error">Impossible d’actualiser certains groupes. Vos groupes enregistrés restent disponibles.</string>
+    <string name="groups_storage_error">Impossible de lire les groupes enregistrés. Réessayez.</string>
+    <string name="groups_invalid_link">Ce lien ne semble pas être un lien de groupe Spliit.</string>
+    <string name="groups_not_found">Aucun groupe ne correspond à ce lien.</string>
+    <string name="groups_add_error">Impossible d’ajouter ce groupe. Vérifiez le lien et réessayez.</string>
+</resources>

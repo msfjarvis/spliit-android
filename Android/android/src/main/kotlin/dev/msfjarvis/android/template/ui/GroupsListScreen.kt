@@ -1,0 +1,267 @@
+/*
+ * Copyright © Harsh Shandilya.
+ * Use of this source code is governed by an MIT-style
+ * license that can be found in the LICENSE file or at
+ * https://opensource.org/licenses/MIT.
+ */
+package dev.msfjarvis.android.template.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import dev.msfjarvis.android.template.R
+
+/** Immutable display data for one remembered group. */
+data class GroupListItem(
+  val id: String,
+  val name: String,
+  val participantCount: Int? = null,
+  val createdAt: String? = null,
+  val section: GroupListSection = GroupListSection.RECENT,
+)
+
+enum class GroupListSection {
+  STARRED,
+  RECENT,
+  ARCHIVED,
+}
+
+/** State consumed by [GroupsListScreen]; errors may coexist with usable local group entries. */
+data class GroupsListUiState(
+  val groups: List<GroupListItem> = emptyList(),
+  val isLoading: Boolean = false,
+  val isRefreshing: Boolean = false,
+  val errorMessage: String? = null,
+)
+
+/**
+ * Groups-list screen boundary. The caller owns data, loading, errors and refresh/add operations;
+ * this composable only owns the temporary URL-dialog input and visibility.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GroupsListScreen(
+  state: GroupsListUiState,
+  onRefresh: () -> Unit,
+  onAddGroupUrl: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var isAddDialogVisible by rememberSaveable { mutableStateOf(false) }
+
+  Scaffold(
+    modifier = modifier,
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(R.string.groups_title)) },
+        actions = {
+          IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
+            if (state.isRefreshing) {
+              CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+              )
+            } else {
+              Text(stringResource(R.string.groups_refresh))
+            }
+          }
+        },
+      )
+    },
+    floatingActionButton = {
+      FloatingActionButton(onClick = { isAddDialogVisible = true }) {
+        Text(stringResource(R.string.groups_add_url))
+      }
+    },
+  ) { contentPadding ->
+    GroupsListContent(
+      state = state,
+      modifier = Modifier.padding(contentPadding),
+    )
+  }
+
+  if (isAddDialogVisible) {
+    AddGroupUrlDialog(
+      onDismiss = { isAddDialogVisible = false },
+      onSubmit = { url ->
+        isAddDialogVisible = false
+        onAddGroupUrl(url)
+      },
+    )
+  }
+}
+
+@Composable
+private fun GroupsListContent(
+  state: GroupsListUiState,
+  modifier: Modifier = Modifier,
+) {
+  when {
+    state.isLoading && state.groups.isEmpty() -> {
+      Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+      }
+    }
+    state.groups.isEmpty() && state.errorMessage == null -> {
+      Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        Text(
+          stringResource(R.string.groups_empty_title),
+          style = MaterialTheme.typography.headlineSmall,
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(
+          stringResource(R.string.groups_empty_description),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
+    }
+    else -> {
+      LazyColumn(modifier = modifier.fillMaxSize()) {
+        if (state.errorMessage != null) {
+          item(key = "groups-error") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+              Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
+            }
+          }
+        }
+        GroupListSection.entries.forEach { section ->
+          val rows = state.groups.filter { it.section == section }
+          if (rows.isNotEmpty()) {
+            item(key = "section-${section.name}") {
+              Text(
+                text = stringResource(section.titleResource()),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                  Modifier.padding(
+                    start = 16.dp,
+                    top = 16.dp,
+                    bottom = 8.dp,
+                  ),
+              )
+            }
+            items(rows, key = { it.id }) { group ->
+              GroupListRow(group)
+            }
+          }
+        }
+        if (state.isLoading) {
+          item(key = "groups-loading") {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+              CircularProgressIndicator()
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun GroupListRow(group: GroupListItem) {
+  Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Text(group.name, style = MaterialTheme.typography.titleMedium)
+    if (group.participantCount != null || group.createdAt != null) {
+      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        group.participantCount?.let { count ->
+          Text(
+            pluralStringResource(R.plurals.groups_participants, count, count),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        group.createdAt?.let { date ->
+          Text(
+            stringResource(R.string.groups_created, date),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+    }
+  }
+  HorizontalDivider()
+}
+
+@Composable
+private fun GroupListSection.titleResource(): Int =
+  when (this) {
+    GroupListSection.STARRED -> R.string.groups_starred
+    GroupListSection.RECENT -> R.string.groups_recent
+    GroupListSection.ARCHIVED -> R.string.groups_archived
+  }
+
+@Composable
+private fun AddGroupUrlDialog(
+  onDismiss: () -> Unit,
+  onSubmit: (String) -> Unit,
+) {
+  var url by rememberSaveable { mutableStateOf("") }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.groups_add_url_title)) },
+    text = {
+      OutlinedTextField(
+        value = url,
+        onValueChange = { url = it },
+        label = { Text(stringResource(R.string.groups_url_label)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    },
+    confirmButton = {
+      TextButton(onClick = { onSubmit(url.trim()) }, enabled = url.isNotBlank()) {
+        Text(stringResource(R.string.groups_add))
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text(stringResource(R.string.groups_cancel)) }
+    },
+  )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun GroupsListScreenPreview() {
+  MaterialTheme {
+    GroupsListScreen(
+      state = GroupsListUiState(),
+      onRefresh = {},
+      onAddGroupUrl = {},
+    )
+  }
+}
