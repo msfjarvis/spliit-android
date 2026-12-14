@@ -31,6 +31,7 @@ data class RememberedGroup(
   val name: String,
   val isStarred: Boolean = false,
   val isArchived: Boolean = false,
+  val activeParticipant: String? = null,
 )
 
 private val Context.rememberedGroupsDataStore: DataStore<Preferences> by
@@ -78,6 +79,10 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
     mutate(instanceUrl, groupId) {
       it.copy(isArchived = archived, isStarred = if (archived) false else it.isStarred)
     }
+  }
+
+  suspend fun setActiveParticipant(instanceUrl: String, groupId: String, selection: String) {
+    mutate(instanceUrl, groupId) { it.copy(activeParticipant = selection) }
   }
 
   suspend fun forget(instanceUrl: String, groupId: String) {
@@ -140,6 +145,7 @@ internal object RememberedGroupsCodec {
               put("name", JsonPrimitive(group.name))
               put("isStarred", JsonPrimitive(group.isStarred))
               put("isArchived", JsonPrimitive(group.isArchived))
+              group.activeParticipant?.let { put("activeParticipant", JsonPrimitive(it)) }
             }
           )
         }
@@ -157,6 +163,7 @@ internal object RememberedGroupsCodec {
       name = fields.getValue("name").jsonPrimitive.content,
       isStarred = fields["isStarred"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
       isArchived = fields["isArchived"]?.jsonPrimitive?.content?.toBooleanStrict() ?: false,
+      activeParticipant = fields["activeParticipant"]?.jsonPrimitive?.content,
     )
   }
 }

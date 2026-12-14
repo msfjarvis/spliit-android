@@ -10,6 +10,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.msfjarvis.android.template.data.TRPCClient
+import dev.msfjarvis.android.template.identity.ActiveParticipant
+import dev.msfjarvis.android.template.identity.decodeSelectionOrUnanswered
+import dev.msfjarvis.android.template.identity.encodeSelection
+import dev.msfjarvis.android.template.identity.participantId
+import dev.msfjarvis.android.template.identity.resolveAgainst
 import dev.msfjarvis.android.template.storage.RememberedGroup
 import dev.msfjarvis.android.template.storage.RememberedGroupsStore
 import dev.msfjarvis.android.template.ui.GroupListItem
@@ -129,6 +134,26 @@ class GroupsViewModel(application: Application) : AndroidViewModel(application) 
         }
       }
     }
+  }
+
+  suspend fun identity(
+    instance: String,
+    id: String,
+    participantIds: Collection<String>,
+  ): ActiveParticipant? =
+    decodeSelectionOrUnanswered(
+        store
+          .list()
+          .firstOrNull { it.instanceUrl == instance && it.groupId == id }
+          ?.activeParticipant
+      )
+      .resolveAgainst(participantIds)
+
+  suspend fun actorId(instance: String, id: String, participantIds: Collection<String>): String? =
+    identity(instance, id, participantIds).participantId
+
+  suspend fun setIdentity(instance: String, id: String, selection: ActiveParticipant) {
+    store.setActiveParticipant(instance, id, selection.encodeSelection())
   }
 
   suspend fun rememberCreated(instance: String, id: String, name: String) {

@@ -38,8 +38,13 @@ class RememberedGroupsStoreTest {
         store.add(second)
         store.setStarred(first.instanceUrl, first.groupId, true)
         assertEquals(listOf(first.copy(isStarred = true), second), store.list())
+        store.setActiveParticipant(first.instanceUrl, first.groupId, "person")
+        assertEquals("person", store.list().first().activeParticipant)
         store.setArchived(first.instanceUrl, first.groupId, true)
-        assertEquals(listOf(first.copy(isArchived = true), second), store.list())
+        assertEquals(
+          listOf(first.copy(isArchived = true, activeParticipant = "person"), second),
+          store.list(),
+        )
         store.forget(first.instanceUrl, first.groupId)
         assertEquals(listOf(second), store.list())
       } finally {
