@@ -65,6 +65,7 @@ android {
       targets { create("default") }
     }
   }
+  buildTypes.getByName("release") { ndk { abiFilters += "arm64-v8a" } }
   buildTypes.create("internal") {
     matchingFallbacks += "release"
     signingConfig = signingConfigs["debug"]
