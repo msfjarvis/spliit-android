@@ -35,6 +35,9 @@ Packages/*/.build/
 # The Spliit server, checked out by CI to run the end-to-end suite
 .spliit-server/
 
+# Collected Android build artifacts
+Android/android/apk/
+
 # Test output
 *.xcresult
 TestResults/
