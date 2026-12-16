@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.msfjarvis.spliit.android.categories.ExpenseCategoryName
 import dev.msfjarvis.spliit.android.detail.GroupParticipant
 import dev.msfjarvis.spliit.android.detail.formatAmount
+import dev.msfjarvis.spliit.android.documents.ui.DocumentImageViewer
 import dev.msfjarvis.spliit.android.expense.date.ExpenseDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -72,6 +73,8 @@ data class ExpenseDetailStrings(
   val confirmDelete: String,
   val error: String,
   val document: (Int, Int) -> String,
+  val openImage: String,
+  val closeImage: String,
   val participant: (String) -> String,
   val categoryValue: (String) -> String,
   val splitModeValue: (String) -> String,
@@ -208,11 +211,10 @@ fun ExpenseDetailScreen(
                   strings.document(index + 1, expense.documents.size),
                   style = MaterialTheme.typography.bodyMedium,
                 )
-                Text(
-                  document.url,
-                  style = MaterialTheme.typography.bodySmall,
-                  maxLines = 2,
-                  overflow = TextOverflow.Ellipsis,
+                DocumentImageViewer(
+                  url = document.url,
+                  openDescription = strings.openImage,
+                  closeDescription = strings.closeImage,
                 )
               }
             }

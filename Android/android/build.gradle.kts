@@ -16,6 +16,8 @@ plugins {
 }
 
 dependencies {
+  implementation(libs.coil3.compose)
+  implementation(libs.coil3.network.okhttp)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.camera.core)
   implementation(libs.androidx.camera.camera2)

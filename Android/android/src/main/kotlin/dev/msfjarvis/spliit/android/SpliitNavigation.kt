@@ -10,9 +10,6 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,6 +118,7 @@ import dev.msfjarvis.spliit.android.qr.ScanGroupQrScreen
 import dev.msfjarvis.spliit.android.qr.ScanGroupQrStrings
 import dev.msfjarvis.spliit.android.receipt.ReceiptCapture
 import dev.msfjarvis.spliit.android.receipt.ReceiptCaptureStringIds
+import dev.msfjarvis.spliit.android.receipt.ReceiptImagePicker
 import dev.msfjarvis.spliit.android.search.ExpenseSearchScreen
 import dev.msfjarvis.spliit.android.search.ExpenseSearchStrings
 import dev.msfjarvis.spliit.android.search.ExpenseSearchViewModel
@@ -380,6 +378,8 @@ private fun expenseDetailLabels(): ExpenseDetailStrings {
     document = { width, height ->
       context.getString(R.string.expense_document_size, width, height)
     },
+    openImage = stringResource(R.string.document_open_image),
+    closeImage = stringResource(R.string.document_close_image),
     participant = { it },
     categoryValue = { it },
     splitModeValue = {
@@ -829,22 +829,27 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
             val uploadState by uploads.state.collectAsStateWithLifecycle()
             var receiptImage by remember { mutableStateOf<Uri?>(null) }
             var receiptScanPending by remember { mutableStateOf(false) }
-            val attachPhoto =
-              rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-                if (
-                  uri != null &&
-                    !vm.state.value.isSaving &&
-                    !vm.state.value.saved &&
-                    !uploads.state.value.unsupported
-                ) {
-                  uploads.attach(uri.toString())
-                }
-              }
-            val readReceipt =
-              rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-                receiptImage = uri
-                receiptScanPending = uri != null
-              }
+            var imagePurpose by rememberSaveable { mutableStateOf<String?>(null) }
+            imagePurpose?.let { purpose ->
+              ReceiptImagePicker(
+                onDismiss = { imagePurpose = null },
+                onImage = { uri ->
+                  imagePurpose = null
+                  if (purpose == "attach") {
+                    if (
+                      !vm.state.value.isSaving &&
+                        !vm.state.value.saved &&
+                        !uploads.state.value.unsupported
+                    ) {
+                      uploads.attach(uri.toString())
+                    }
+                  } else {
+                    receiptImage = uri
+                    receiptScanPending = true
+                  }
+                },
+              )
+            }
             LaunchedEffect(state.saved) {
               if (state.saved) {
                 financeRefreshVersion += 1
@@ -885,17 +890,13 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                     !vm.state.value.saved &&
                     !uploads.state.value.unsupported
                 ) {
-                  attachPhoto.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                  )
+                  imagePurpose = "attach"
                 }
               },
               canAttachPhoto = !uploadState.unsupported,
               onReadReceiptPhoto = {
                 receiptImage = null
-                readReceipt.launch(
-                  PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
+                imagePurpose = "scan"
               },
               additionalContent = {
                 CategoryPickerRoute(
@@ -919,6 +920,8 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                       unsupported = stringResource(R.string.document_unsupported),
                       failed = stringResource(R.string.document_failed),
                       remove = stringResource(R.string.document_remove),
+                      openImage = stringResource(R.string.document_open_image),
+                      closeImage = stringResource(R.string.document_close_image),
                     ),
                 )
                 ReceiptCapture(

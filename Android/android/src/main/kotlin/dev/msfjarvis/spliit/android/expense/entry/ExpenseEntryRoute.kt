@@ -7,9 +7,6 @@
 package dev.msfjarvis.spliit.android.expense.entry
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,6 +32,7 @@ import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormStrings
 import dev.msfjarvis.spliit.android.expense.ui.canSubmitExpense
 import dev.msfjarvis.spliit.android.receipt.ReceiptCapture
 import dev.msfjarvis.spliit.android.receipt.ReceiptCaptureStringIds
+import dev.msfjarvis.spliit.android.receipt.ReceiptImagePicker
 
 /** Connects the controlled expense form to its state holder and reports the saved record once. */
 @Composable
@@ -49,22 +48,27 @@ fun ExpenseEntryRoute(
   val uploadState = uploads.state.collectAsStateWithLifecycle().value
   var receiptImage by remember { mutableStateOf<Uri?>(null) }
   var receiptScanPending by remember { mutableStateOf(false) }
-  val attachPhoto =
-    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-      if (
-        uri != null &&
-          !viewModel.state.value.isSubmitting &&
-          viewModel.state.value.created == null &&
-          !uploads.state.value.unsupported
-      ) {
-        uploads.attach(uri.toString())
-      }
-    }
-  val readReceipt =
-    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-      receiptImage = uri
-      receiptScanPending = uri != null
-    }
+  var imagePurpose by rememberSaveable { mutableStateOf<String?>(null) }
+  imagePurpose?.let { purpose ->
+    ReceiptImagePicker(
+      onDismiss = { imagePurpose = null },
+      onImage = { uri ->
+        imagePurpose = null
+        if (purpose == "attach") {
+          if (
+            !viewModel.state.value.isSubmitting &&
+              viewModel.state.value.created == null &&
+              !uploads.state.value.unsupported
+          ) {
+            uploads.attach(uri.toString())
+          }
+        } else {
+          receiptImage = uri
+          receiptScanPending = true
+        }
+      },
+    )
+  }
   val created = state.created
   LaunchedEffect(created, state.defaultSplitSaveError) {
     if (created != null && !state.defaultSplitSaveError) {
@@ -117,15 +121,13 @@ fun ExpenseEntryRoute(
           viewModel.state.value.created == null &&
           !uploads.state.value.unsupported
       ) {
-        attachPhoto.launch(
-          PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+        imagePurpose = "attach"
       }
     },
     canAttachPhoto = !uploadState.unsupported,
     onReadReceiptPhoto = {
       receiptImage = null
-      readReceipt.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+      imagePurpose = "scan"
     },
     additionalContent = {
       CategoryPickerRoute(
@@ -153,6 +155,8 @@ fun ExpenseEntryRoute(
             unsupported = stringResource(R.string.document_unsupported),
             failed = stringResource(R.string.document_failed),
             remove = stringResource(R.string.document_remove),
+            openImage = stringResource(R.string.document_open_image),
+            closeImage = stringResource(R.string.document_close_image),
           ),
       )
       ReceiptCapture(

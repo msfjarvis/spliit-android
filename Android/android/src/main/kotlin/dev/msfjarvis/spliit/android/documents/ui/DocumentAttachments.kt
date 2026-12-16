@@ -50,6 +50,8 @@ data class DocumentAttachmentStrings(
   val unsupported: String,
   val failed: String,
   val remove: String,
+  val openImage: String,
+  val closeImage: String,
 )
 
 /** A JPEG prepared for upload, with dimensions measured after orientation is applied. */
@@ -162,6 +164,11 @@ fun DocumentAttachments(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Column(modifier = Modifier.weight(1f)) {
+          DocumentImageViewer(
+            url = document.url,
+            openDescription = strings.openImage,
+            closeDescription = strings.closeImage,
+          )
           Text("${document.width} × ${document.height}")
           Text(document.url, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }

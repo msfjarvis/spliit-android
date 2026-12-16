@@ -21,6 +21,8 @@
     <string name="groups_add">Ajouter</string>
     <string name="groups_cancel">Annuler</string>
     <string name="app_name">Spliit</string>
+    <string name="document_open_image">Ouvrir l’image du reçu</string>
+    <string name="document_close_image">Fermer l’image du reçu</string>
     <string name="groups_load_error">Impossible d’actualiser certains groupes. Vos groupes enregistrés restent disponibles.</string>
     <string name="groups_storage_error">Impossible de lire les groupes enregistrés. Réessayez.</string>
     <string name="groups_invalid_link">Ce lien ne semble pas être un lien de groupe Spliit.</string>
@@ -143,7 +145,10 @@
   <string name="expense_evenly_explanation">Chaque personne sélectionnée paie une part égale.</string>
   <string name="expense_shares_explanation">Attribuez davantage de parts à ceux qui paient davantage.</string>
   <string name="expense_date_label">%1$s : %2$s</string>
-  <string name="receipt_choose">Lire une photo de reçu</string>
+  <string name="receipt_choose">Choisir dans la galerie</string>
+  <string name="receipt_image_source">Choisir une image</string>
+  <string name="receipt_take_photo">Prendre une photo</string>
+  <string name="receipt_camera_unavailable">Appareil photo indisponible ou autorisation refusée.</string>
   <string name="receipt_scanning">Lecture du reçu sur cet appareil…</string>
   <string name="receipt_failure">Impossible de lire cette image.</string>
   <string name="receipt_empty">Aucun détail de reçu trouvé.</string>
