@@ -37,6 +37,8 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.kotlinx.serialization.json)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.junit.legacy)
   testImplementation(libs.junit.jupiter.api)
   testRuntimeOnly(libs.junit.jupiter.engine)
   testRuntimeOnly(libs.junit.platform.launcher)

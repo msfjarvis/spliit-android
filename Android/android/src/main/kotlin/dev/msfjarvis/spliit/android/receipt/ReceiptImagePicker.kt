@@ -7,7 +7,6 @@
 package dev.msfjarvis.spliit.android.receipt
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,49 +23,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import dev.msfjarvis.spliit.android.R
-import java.io.File
 
-/** Selects an existing image or captures a full-resolution photo in the camera app. */
+/** Selects an existing image or takes a photo for scanning or attachment. */
 @Composable
 fun ReceiptImagePicker(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
   val context = LocalContext.current
-  var pendingUri by rememberSaveable { mutableStateOf<String?>(null) }
+  var cameraOpen by rememberSaveable { mutableStateOf(false) }
   var error by rememberSaveable { mutableStateOf(false) }
-  val camera =
-    rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-      val uri = pendingUri?.let(Uri::parse)
-      pendingUri = null
-      if (success && uri != null) onImage(uri) else onDismiss()
-    }
-  val launchCamera = {
-    try {
-      val directory = File(context.cacheDir, "receipt-captures").apply { mkdirs() }
-      val file = File.createTempFile("receipt-", ".jpg", directory)
-      val uri = FileProvider.getUriForFile(context, "${context.packageName}.receipts", file)
-      pendingUri = uri.toString()
-      camera.launch(uri)
-    } catch (_: ActivityNotFoundException) {
-      pendingUri = null
-      error = true
-    } catch (_: java.io.IOException) {
-      pendingUri = null
-      error = true
-    } catch (_: SecurityException) {
-      pendingUri = null
-      error = true
-    }
-  }
   val permission =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-      if (it) launchCamera() else error = true
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) cameraOpen = true else error = true
     }
   val gallery =
     rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
       if (uri != null) onImage(uri) else onDismiss()
     }
-  if (pendingUri == null) {
+  if (cameraOpen) {
+    ReceiptCamera(onDismiss = { cameraOpen = false }, onImage = onImage)
+  } else {
     AlertDialog(
       onDismissRequest = onDismiss,
       title = { Text(stringResource(R.string.receipt_image_source)) },
@@ -78,7 +53,7 @@ fun ReceiptImagePicker(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
               ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
                 PackageManager.PERMISSION_GRANTED
             ) {
-              launchCamera()
+              cameraOpen = true
             } else {
               permission.launch(Manifest.permission.CAMERA)
             }
