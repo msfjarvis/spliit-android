@@ -11,7 +11,6 @@ import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.decision.ChoiceQuestion
 import com.google.mlkit.genai.decision.DecisionMaking
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 
 /** Suggests a server category for an expense title, or null when the model cannot decide. */
 fun interface ExpenseCategoryInference {
@@ -29,13 +28,13 @@ class MlKitExpenseCategoryInference : ExpenseCategoryInference, AutoCloseable {
     return try {
       when (decisionMaker.checkStatus()) {
         FeatureStatus.AVAILABLE -> Unit
-        FeatureStatus.DOWNLOADABLE -> {
+        FeatureStatus.DOWNLOADABLE,
+        FeatureStatus.DOWNLOADING -> {
           decisionMaker.download().collect { status ->
             if (status is DownloadStatus.DownloadFailed) throw status.e
           }
           decisionMaker.warmup()
         }
-        FeatureStatus.DOWNLOADING -> awaitDownloadReady() ?: return null
         FeatureStatus.UNAVAILABLE -> return null
       }
 
@@ -91,25 +90,6 @@ class MlKitExpenseCategoryInference : ExpenseCategoryInference, AutoCloseable {
     } catch (_: Exception) {
       null
     }
-  }
-
-  private suspend fun awaitDownloadReady(): Boolean? {
-    repeat(5) {
-      delay(1_000)
-      when (decisionMaker.checkStatus()) {
-        FeatureStatus.AVAILABLE -> return true
-        FeatureStatus.DOWNLOADABLE -> {
-          decisionMaker.download().collect { status ->
-            if (status is DownloadStatus.DownloadFailed) throw status.e
-          }
-          decisionMaker.warmup()
-          return true
-        }
-        FeatureStatus.UNAVAILABLE -> return null
-        FeatureStatus.DOWNLOADING -> Unit
-      }
-    }
-    return null
   }
 
   override fun close() = decisionMaker.close()
