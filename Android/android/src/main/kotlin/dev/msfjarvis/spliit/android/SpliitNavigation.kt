@@ -92,6 +92,7 @@ import dev.msfjarvis.spliit.android.documents.ui.DocumentAttachmentStrings
 import dev.msfjarvis.spliit.android.documents.ui.DocumentAttachments
 import dev.msfjarvis.spliit.android.documents.ui.rememberDocumentUploadStateHolder
 import dev.msfjarvis.spliit.android.domain.SplitMode
+import dev.msfjarvis.spliit.android.domain.receipt.ReceiptCategory
 import dev.msfjarvis.spliit.android.expense.detail.ExpenseDetailRoute
 import dev.msfjarvis.spliit.android.expense.detail.ExpenseDetailStrings
 import dev.msfjarvis.spliit.android.expense.detail.ExpenseDetailViewModel
@@ -119,6 +120,7 @@ import dev.msfjarvis.spliit.android.qr.ScanGroupQrStrings
 import dev.msfjarvis.spliit.android.receipt.ReceiptCapture
 import dev.msfjarvis.spliit.android.receipt.ReceiptCaptureStringIds
 import dev.msfjarvis.spliit.android.receipt.ReceiptImagePicker
+import dev.msfjarvis.spliit.android.receipt.toReceiptCategories
 import dev.msfjarvis.spliit.android.search.ExpenseSearchScreen
 import dev.msfjarvis.spliit.android.search.ExpenseSearchStrings
 import dev.msfjarvis.spliit.android.search.ExpenseSearchViewModel
@@ -834,6 +836,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
             val uploadState by uploads.state.collectAsStateWithLifecycle()
             var receiptImage by remember { mutableStateOf<Uri?>(null) }
             var receiptScanPending by remember { mutableStateOf(false) }
+            var receiptCategories by remember { mutableStateOf(emptyList<ReceiptCategory>()) }
             var imagePurpose by rememberSaveable { mutableStateOf<String?>(null) }
             imagePurpose?.let { purpose ->
               ReceiptImagePicker(
@@ -908,6 +911,10 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                   instanceUrl = route.instance,
                   selected = state.edit.categoryId,
                   onSelected = vm::updateCategory,
+                  onCategoriesLoaded = {
+                    receiptCategories = it.toReceiptCategories()
+                    vm.updateCategories(it)
+                  },
                 )
                 OutlinedTextField(
                   value = state.edit.notes.orEmpty(),
@@ -931,6 +938,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                 )
                 ReceiptCapture(
                   imageUri = receiptImage,
+                  categories = receiptCategories,
                   strings =
                     ReceiptCaptureStringIds(
                       chooseImage = R.string.receipt_choose,

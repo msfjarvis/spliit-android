@@ -59,6 +59,31 @@ class ExpenseEntryViewModelTest {
   }
 
   @Test
+  fun `receipt category is applied and skips title inference`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      val requested = mutableListOf<String>()
+      val viewModel = viewModelWithInference { title, _ ->
+        requested += title
+        42
+      }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.applyReceipt(ReceiptScan(title = "Cafe lunch", categoryId = 12))
+      advanceUntilIdle()
+
+      assertEquals(12, viewModel.state.value.categoryId)
+      assertTrue(requested.isEmpty())
+
+      viewModel.updateCategories(sampleCategories)
+      advanceUntilIdle()
+      assertEquals(12, viewModel.state.value.categoryId)
+      assertTrue(requested.isEmpty())
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  @Test
   fun `title change clears an inferred category and blank titles cancel inference`() = runTest {
     Dispatchers.setMain(StandardTestDispatcher(testScheduler))
     try {

@@ -102,7 +102,9 @@ class ExpenseEntryViewModel(
   val state = mutableState.asStateFlow()
 
   fun applyReceipt(scan: dev.msfjarvis.spliit.android.domain.receipt.ReceiptScan) {
-    val previousTitle = mutableState.value.draft.title
+    val before = mutableState.value
+    if (before.isSubmitting || before.created != null) return
+    val previousTitle = before.draft.title
     mutableState.update { current ->
       if (current.isSubmitting || current.created != null) current
       else {
@@ -120,11 +122,19 @@ class ExpenseEntryViewModel(
                 scan.total?.let(format::format) ?: current.draft.originalAmountText,
             ),
           expenseDate = scan.date ?: current.expenseDate,
+          categoryId = scan.categoryId ?: current.categoryId,
         )
       }
     }
     val current = mutableState.value
-    if (!current.isSubmitting && current.created == null && current.draft.title != previousTitle) {
+    if (current.isSubmitting || current.created != null) return
+    if (scan.categoryId != null) {
+      categoryInferenceJob?.cancel()
+      categoryInferenceJob = null
+      categoryWasSelected = false
+      categoryWasInferred = true
+      Log.i(TAG, "receipt category applied categoryId=${scan.categoryId}")
+    } else if (current.draft.title != previousTitle) {
       onTitleChanged(current.draft.title)
     }
   }
@@ -142,7 +152,9 @@ class ExpenseEntryViewModel(
 
   fun updateCategories(value: List<ExpenseCategory>) {
     categories = value
-    inferCategory(mutableState.value.draft.title)
+    if (!categoryWasSelected && mutableState.value.categoryId == 0) {
+      inferCategory(mutableState.value.draft.title)
+    }
   }
 
   private fun onTitleChanged(title: String) {

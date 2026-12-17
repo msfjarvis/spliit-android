@@ -27,12 +27,14 @@ import dev.msfjarvis.spliit.android.categories.CategoryPickerRoute
 import dev.msfjarvis.spliit.android.documents.ui.DocumentAttachmentStrings
 import dev.msfjarvis.spliit.android.documents.ui.DocumentAttachments
 import dev.msfjarvis.spliit.android.documents.ui.rememberDocumentUploadStateHolder
+import dev.msfjarvis.spliit.android.domain.receipt.ReceiptCategory
 import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormScreen
 import dev.msfjarvis.spliit.android.expense.ui.ExpenseFormStrings
 import dev.msfjarvis.spliit.android.expense.ui.canSubmitExpense
 import dev.msfjarvis.spliit.android.receipt.ReceiptCapture
 import dev.msfjarvis.spliit.android.receipt.ReceiptCaptureStringIds
 import dev.msfjarvis.spliit.android.receipt.ReceiptImagePicker
+import dev.msfjarvis.spliit.android.receipt.toReceiptCategories
 
 /** Connects the controlled expense form to its state holder and reports the saved record once. */
 @Composable
@@ -48,6 +50,7 @@ fun ExpenseEntryRoute(
   val uploadState = uploads.state.collectAsStateWithLifecycle().value
   var receiptImage by remember { mutableStateOf<Uri?>(null) }
   var receiptScanPending by remember { mutableStateOf(false) }
+  var receiptCategories by remember { mutableStateOf(emptyList<ReceiptCategory>()) }
   var imagePurpose by rememberSaveable { mutableStateOf<String?>(null) }
   imagePurpose?.let { purpose ->
     ReceiptImagePicker(
@@ -134,7 +137,10 @@ fun ExpenseEntryRoute(
         instanceUrl = instanceUrl,
         selected = state.categoryId,
         onSelected = viewModel::updateCategory,
-        onCategoriesLoaded = viewModel::updateCategories,
+        onCategoriesLoaded = {
+          receiptCategories = it.toReceiptCategories()
+          viewModel.updateCategories(it)
+        },
       )
       OutlinedTextField(
         value = state.notes,
@@ -162,6 +168,7 @@ fun ExpenseEntryRoute(
       )
       ReceiptCapture(
         imageUri = receiptImage,
+        categories = receiptCategories,
         strings =
           ReceiptCaptureStringIds(
             chooseImage = R.string.receipt_choose,

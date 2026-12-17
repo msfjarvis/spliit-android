@@ -31,6 +31,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import dev.msfjarvis.spliit.android.categories.ExpenseCategory
 import dev.msfjarvis.spliit.android.domain.receipt.ReceiptCategory
 import dev.msfjarvis.spliit.android.domain.receipt.ReceiptScan
 import dev.msfjarvis.spliit.android.domain.receipt.ReceiptText
@@ -41,6 +42,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 private const val TAG = "SpliitReceiptOCR"
+
+internal fun List<ExpenseCategory>.toReceiptCategories(): List<ReceiptCategory> = map {
+  ReceiptCategory(it.id, it.grouping, it.name)
+}
 
 /** String resources required by [ReceiptCapture]. */
 data class ReceiptCaptureStringIds(
