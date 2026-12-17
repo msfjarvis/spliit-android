@@ -1,0 +1,15 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<resources>
+  <style name="Theme.Spliit.Wear" parent="android:style/Theme.Material.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:colorAccent">#80CBC4</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:statusBarColor">#101818</item>
+    <item name="android:navigationBarColor">#101818</item>
+  </style>
+</resources>

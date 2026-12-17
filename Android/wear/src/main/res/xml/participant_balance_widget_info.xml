@@ -1,0 +1,13 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<wearwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  label="@string/widget_balance"
+  description="@string/widget_balance_description"
+  preferredType="LARGE">
+  <container type="SMALL" previewImage="@drawable/balance_preview_small" />
+  <container type="LARGE" previewImage="@drawable/balance_preview_large" />
+</wearwidget-provider>

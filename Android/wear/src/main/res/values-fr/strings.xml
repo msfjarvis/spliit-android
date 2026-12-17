@@ -1,0 +1,47 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<resources>
+  <string name="app_name">Spliit pour Wear</string>
+  <string name="widget_recent_expenses">Dépenses récentes</string>
+  <string name="widget_recent_expenses_description">Les dernières dépenses de votre groupe Spliit sélectionné</string>
+  <string name="widget_balance">Votre solde</string>
+  <string name="widget_balance_description">Votre solde réel dans le groupe Spliit sélectionné</string>
+  <string name="setup_description">Choisissez un groupe et un participant. Les widgets se synchronisent avec le serveur Spliit de ce groupe.</string>
+  <string name="group_link_prompt">Collez le lien HTTPS d’un groupe</string>
+  <string name="loading_group">Chargement du groupe…</string>
+  <string name="select_participant">Sélectionnez votre nom ci-dessous.</string>
+  <string name="load_group_failed">Impossible de charger ce groupe.</string>
+  <string name="load_group">Charger le groupe</string>
+  <string name="group_currency">%1$s (%2$s)</string>
+  <string name="saved_synced">Enregistré et synchronisé.</string>
+  <string name="saved_sync_retry">Enregistré ; la synchronisation sera relancée.</string>
+  <string name="save_selection_failed">Impossible d’enregistrer la sélection.</string>
+  <string name="use_this_group">Utiliser ce groupe</string>
+  <string name="current_group_participant">Actuel : %1$s · %2$s</string>
+  <string name="no_recent_expenses">Aucune dépense récente.</string>
+  <string name="expense_summary">%1$s · %2$s · %3$s</string>
+  <string name="your_balance">Votre solde : %1$s</string>
+  <string name="sync_issue">Problème de synchronisation : %1$s</string>
+  <string name="saved_data_out_of_date">Les données enregistrées sont peut-être obsolètes.</string>
+  <string name="synced_from_spliit">Synchronisé depuis Spliit.</string>
+  <string name="sync_failed">Échec de la synchronisation ; réessayez plus tard.</string>
+  <string name="refresh_now">Synchroniser maintenant</string>
+  <string name="choose_group">Choisir un groupe</string>
+  <string name="sync_failed_detail">Impossible de synchroniser les données du groupe.</string>
+  <string name="invalid_participant">Le participant sélectionné ne fait plus partie du groupe. Choisissez-en un autre.</string>
+  <string name="refresh_expenses_failed">Impossible d’actualiser les dépenses</string>
+  <string name="setup_to_see_expenses">Configurez Spliit pour voir les dépenses</string>
+  <string name="no_expenses_yet">Aucune dépense pour le moment</string>
+  <string name="refresh_failed_saved_data">Échec de la synchronisation · données enregistrées affichées</string>
+  <string name="widget_expense_summary">%1$s · %2$s</string>
+  <string name="open_spliit_to_sync">Ouvrez Spliit pour synchroniser</string>
+  <string name="sync_issue_short">Problème de synchronisation · données obsolètes</string>
+  <string name="choose_group_person">Choisissez un groupe et une personne</string>
+  <string name="balance_is_owed">Une somme est due à %1$s</string>
+  <string name="balance_owes">%1$s doit de l’argent</string>
+  <string name="balance_settled">Le compte de %1$s est soldé</string>
+</resources>

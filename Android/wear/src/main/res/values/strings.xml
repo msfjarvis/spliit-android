@@ -1,0 +1,47 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<resources>
+  <string name="app_name">Spliit for Wear</string>
+  <string name="widget_recent_expenses">Recent expenses</string>
+  <string name="widget_recent_expenses_description">The latest expenses from your selected Spliit group</string>
+  <string name="widget_balance">Your balance</string>
+  <string name="widget_balance_description">Your real balance in your selected Spliit group</string>
+  <string name="setup_description">Choose one group and participant. The widgets refresh from that group’s Spliit server.</string>
+  <string name="group_link_prompt">Paste an HTTPS group link</string>
+  <string name="loading_group">Loading group…</string>
+  <string name="select_participant">Select yourself below.</string>
+  <string name="load_group_failed">Could not load this group.</string>
+  <string name="load_group">Load group</string>
+  <string name="group_currency">%1$s (%2$s)</string>
+  <string name="saved_synced">Saved and synced.</string>
+  <string name="saved_sync_retry">Saved; sync will retry.</string>
+  <string name="save_selection_failed">Could not save selection.</string>
+  <string name="use_this_group">Use this group</string>
+  <string name="current_group_participant">Current: %1$s · %2$s</string>
+  <string name="no_recent_expenses">No recent expenses.</string>
+  <string name="expense_summary">%1$s · %2$s · %3$s</string>
+  <string name="your_balance">Your balance: %1$s</string>
+  <string name="sync_issue">Sync issue: %1$s</string>
+  <string name="saved_data_out_of_date">Saved data may be out of date.</string>
+  <string name="synced_from_spliit">Synced from Spliit.</string>
+  <string name="sync_failed">Sync failed; try again later.</string>
+  <string name="refresh_now">Refresh now</string>
+  <string name="choose_group">Choose a group</string>
+  <string name="sync_failed_detail">Could not sync group data.</string>
+  <string name="invalid_participant">The selected participant is no longer in this group. Choose a participant again.</string>
+  <string name="refresh_expenses_failed">Could not refresh expenses</string>
+  <string name="setup_to_see_expenses">Set up Spliit to see expenses</string>
+  <string name="no_expenses_yet">No expenses yet</string>
+  <string name="refresh_failed_saved_data">Refresh failed · showing saved data</string>
+  <string name="widget_expense_summary">%1$s · %2$s</string>
+  <string name="open_spliit_to_sync">Open Spliit to sync</string>
+  <string name="sync_issue_short">Sync issue · data not current</string>
+  <string name="choose_group_person">Choose a group and person</string>
+  <string name="balance_is_owed">%1$s is owed</string>
+  <string name="balance_owes">%1$s owes</string>
+  <string name="balance_settled">%1$s is settled</string>
+</resources>

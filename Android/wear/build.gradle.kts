@@ -1,0 +1,53 @@
+/*
+ * Copyright © Harsh Shandilya.
+ * Use of this source code is governed by an MIT-style
+ * license that can be found in the LICENSE file or at
+ * https://opensource.org/licenses/MIT.
+ */
+plugins {
+  id("dev.msfjarvis.android-application")
+  id("dev.msfjarvis.kotlin-android")
+  alias(libs.plugins.kotlin.composeCompiler)
+  alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+  namespace = "dev.msfjarvis.spliit.wear"
+  defaultConfig.applicationId = "dev.msfjarvis.spliit.wear"
+  defaultConfig.minSdk = 29
+  buildFeatures.compose = true
+  defaultConfig.versionCode = 1
+  defaultConfig.versionName = "1.0"
+}
+
+dependencies {
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.compose.material3)
+  implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.lifecycle.runtime.compose)
+  implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.kotlinx.serialization.json)
+  //noinspection UseTomlInstead
+  implementation("androidx.work:work-runtime-ktx:${libs.versions.workmanager.get()}")
+  implementation("androidx.wear.compose:compose-material3:1.8.0-beta01")
+  testImplementation(libs.junit.jupiter.api)
+  testRuntimeOnly(libs.junit.jupiter.engine)
+  testRuntimeOnly(libs.junit.platform.launcher)
+  //noinspection UseTomlInstead
+  implementation("androidx.glance.wear:wear:1.0.0-alpha25")
+  //noinspection UseTomlInstead
+  implementation("androidx.glance.wear:wear-core:1.0.0-alpha25")
+  //noinspection UseTomlInstead
+  implementation("androidx.glance.wear:wear-tooling-preview:1.0.0-alpha25")
+  //noinspection UseTomlInstead
+  implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha26")
+  //noinspection UseTomlInstead
+  implementation("androidx.compose.remote:remote-creation:1.0.0-alpha26")
+  //noinspection UseTomlInstead
+  implementation("androidx.compose.remote:remote-core:1.0.0-alpha26")
+  //noinspection UseTomlInstead
+  implementation("androidx.compose.remote:remote-tooling-preview:1.0.0-alpha26")
+  //noinspection UseTomlInstead
+  implementation("androidx.wear.compose.remote:remote-material3:1.0.0-alpha18")
+}

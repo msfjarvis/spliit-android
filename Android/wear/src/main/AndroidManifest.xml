@@ -1,0 +1,48 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.hardware.type.watch" android:required="true" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <application
+    android:allowBackup="false"
+    android:dataExtractionRules="@xml/data_extraction_rules"
+    android:fullBackupContent="@xml/backup_rules"
+    android:icon="@drawable/ic_launcher"
+    android:label="@string/app_name"
+    android:theme="@style/Theme.Spliit.Wear"
+    android:usesCleartextTraffic="false">
+    <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+    <activity android:name=".WearHomeActivity" android:exported="true" android:taskAffinity="dev.msfjarvis.spliit.wear">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service
+      android:name=".RecentExpensesWidgetService"
+      android:exported="true"
+      android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+      <intent-filter>
+        <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+      </intent-filter>
+      <meta-data
+        android:name="androidx.glance.wear.widget.provider"
+        android:resource="@xml/recent_expenses_widget_info" />
+    </service>
+    <service
+      android:name=".ParticipantBalanceWidgetService"
+      android:exported="true"
+      android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+      <intent-filter>
+        <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+      </intent-filter>
+      <meta-data
+        android:name="androidx.glance.wear.widget.provider"
+        android:resource="@xml/participant_balance_widget_info" />
+    </service>
+  </application>
+</manifest>

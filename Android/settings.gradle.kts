@@ -86,4 +86,4 @@ rootProject.name = "Android_Template"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
-include("android")
+include("android", "wear")
