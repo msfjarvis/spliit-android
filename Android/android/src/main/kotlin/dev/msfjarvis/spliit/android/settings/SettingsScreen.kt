@@ -40,6 +40,11 @@ data class SettingsStringIds(
   @param:StringRes val feedback: Int,
   @param:StringRes val reportProblem: Int,
   @param:StringRes val feedbackDescription: Int,
+  @param:StringRes val diagnostics: Int,
+  @param:StringRes val exportDebugLogs: Int,
+  @param:StringRes val exportDebugLogsDescription: Int,
+  @param:StringRes val exportingDebugLogs: Int,
+  @param:StringRes val exportDebugLogsFailed: Int,
   @param:StringRes val version: Int,
 )
 
@@ -63,6 +68,9 @@ fun SettingsScreen(
   versionText: String,
   onDone: () -> Unit,
   onOpenExternalLink: (String) -> Unit,
+  onExportDebugLogs: () -> Unit,
+  isExportingDebugLogs: Boolean = false,
+  debugLogExportError: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -81,12 +89,12 @@ fun SettingsScreen(
     LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
       item(key = "about-heading") { SectionHeading(stringResource(strings.about)) }
       item(key = "website") {
-        SettingsLinkRow(stringResource(strings.visitWebsite)) {
+        SettingsRow(stringResource(strings.visitWebsite)) {
           onOpenExternalLink(SettingsLink.WEBSITE.url)
         }
       }
       item(key = "github") {
-        SettingsLinkRow(stringResource(strings.viewOnGitHub)) {
+        SettingsRow(stringResource(strings.viewOnGitHub)) {
           onOpenExternalLink(SettingsLink.GITHUB.url)
         }
       }
@@ -96,7 +104,7 @@ fun SettingsScreen(
       item(key = "about-divider") { HorizontalDivider() }
       item(key = "feedback-heading") { SectionHeading(stringResource(strings.feedback)) }
       item(key = "report-problem") {
-        SettingsLinkRow(stringResource(strings.reportProblem)) {
+        SettingsRow(stringResource(strings.reportProblem)) {
           onOpenExternalLink(SettingsLink.FEEDBACK.url)
         }
       }
@@ -104,6 +112,20 @@ fun SettingsScreen(
         SectionDescription(stringResource(strings.feedbackDescription))
       }
       item(key = "feedback-divider") { HorizontalDivider() }
+      item(key = "diagnostics-heading") { SectionHeading(stringResource(strings.diagnostics)) }
+      item(key = "export-debug-logs") {
+        SettingsRow(
+          label =
+            stringResource(
+              if (isExportingDebugLogs) strings.exportingDebugLogs else strings.exportDebugLogs
+            ),
+          description = stringResource(strings.exportDebugLogsDescription),
+          error = if (debugLogExportError) stringResource(strings.exportDebugLogsFailed) else null,
+          enabled = !isExportingDebugLogs,
+          onClick = onExportDebugLogs,
+        )
+      }
+      item(key = "diagnostics-divider") { HorizontalDivider() }
       item(key = "version") {
         androidx.compose.foundation.layout.Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
@@ -141,13 +163,39 @@ private fun SectionDescription(text: String) {
 }
 
 @Composable
-private fun SettingsLinkRow(label: String, onClick: () -> Unit) {
+private fun SettingsRow(
+  label: String,
+  description: String? = null,
+  error: String? = null,
+  enabled: Boolean = true,
+  onClick: () -> Unit,
+) {
   Column(
     modifier =
       Modifier.fillMaxWidth()
-        .clickable(role = Role.Button, onClick = onClick)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 14.dp)
   ) {
-    Text(label, style = MaterialTheme.typography.bodyLarge)
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodyLarge,
+      color =
+        if (enabled) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (description != null) {
+      Text(
+        text = description,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    if (error != null) {
+      Text(
+        text = error,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+      )
+    }
   }
 }

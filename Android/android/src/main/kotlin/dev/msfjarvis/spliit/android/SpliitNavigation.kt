@@ -122,7 +122,7 @@ import dev.msfjarvis.spliit.android.receipt.ReceiptImagePicker
 import dev.msfjarvis.spliit.android.search.ExpenseSearchScreen
 import dev.msfjarvis.spliit.android.search.ExpenseSearchStrings
 import dev.msfjarvis.spliit.android.search.ExpenseSearchViewModel
-import dev.msfjarvis.spliit.android.settings.SettingsScreen
+import dev.msfjarvis.spliit.android.settings.SettingsRouteContent
 import dev.msfjarvis.spliit.android.settings.SettingsStringIds
 import dev.msfjarvis.spliit.android.ui.GroupsListScreen
 import kotlinx.coroutines.Dispatchers
@@ -597,7 +597,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
         SettingsRoute ->
           NavEntry(route) {
             val context = LocalContext.current
-            SettingsScreen(
+            SettingsRouteContent(
               strings =
                 SettingsStringIds(
                   title = R.string.settings_title,
@@ -609,6 +609,11 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                   feedback = R.string.settings_feedback,
                   reportProblem = R.string.settings_report,
                   feedbackDescription = R.string.settings_feedback_description,
+                  diagnostics = R.string.settings_diagnostics,
+                  exportDebugLogs = R.string.settings_debug_logs,
+                  exportDebugLogsDescription = R.string.settings_debug_logs_description,
+                  exportingDebugLogs = R.string.settings_debug_logs_exporting,
+                  exportDebugLogsFailed = R.string.settings_debug_logs_failed,
                   version = R.string.settings_version,
                 ),
               versionText =

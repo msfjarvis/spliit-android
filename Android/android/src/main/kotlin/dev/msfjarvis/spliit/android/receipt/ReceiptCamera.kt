@@ -7,6 +7,7 @@
 package dev.msfjarvis.spliit.android.receipt
 
 import android.net.Uri
+import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -51,6 +52,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val TAG = "SpliitReceiptCamera"
+
 @Composable
 internal fun ReceiptCamera(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
   val context = LocalContext.current
@@ -88,7 +91,10 @@ internal fun ReceiptCamera(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
     previewView.previewStreamState.observe(lifecycle, observer)
     val timeout = scope.launch {
       delay(6000)
-      if (!streaming) unavailable = true
+      if (!streaming) {
+        Log.w(TAG, "camera preview timed out after 6000ms")
+        unavailable = true
+      }
     }
     future.addListener(
       {
@@ -97,7 +103,8 @@ internal fun ReceiptCamera(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
             provider = future.get()
             provider?.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, preview, still)
             capture = still
-          } catch (_: Exception) {
+          } catch (error: Exception) {
+            Log.e(TAG, "camera initialization failed", error)
             unavailable = true
           }
         }
@@ -141,7 +148,8 @@ internal fun ReceiptCamera(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
             try {
               val directory = File(context.cacheDir, "receipt-captures").apply { mkdirs() }
               File.createTempFile("receipt-", ".jpg", directory)
-            } catch (_: java.io.IOException) {
+            } catch (error: java.io.IOException) {
+              Log.e(TAG, "unable to create receipt photo file", error)
               unavailable = true
               return@Button
             }
@@ -164,6 +172,7 @@ internal fun ReceiptCamera(onDismiss: () -> Unit, onImage: (Uri) -> Unit) {
               }
 
               override fun onError(exception: ImageCaptureException) {
+                Log.e(TAG, "receipt photo capture failed", exception)
                 file.delete()
                 if (active.get()) {
                   saving = false

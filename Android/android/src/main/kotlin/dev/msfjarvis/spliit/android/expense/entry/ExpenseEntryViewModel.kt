@@ -6,6 +6,7 @@
  */
 package dev.msfjarvis.spliit.android.expense.entry
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.msfjarvis.spliit.android.categories.ExpenseCategory
@@ -33,6 +34,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val TAG = "SpliitCategoryInference"
 
 /** Successful mutation result intended for the caller to consume as a navigation result. */
 data class CreatedExpenseResult(val groupId: String, val expenseId: String)
@@ -153,27 +156,54 @@ class ExpenseEntryViewModel(
   }
 
   private fun inferCategory(title: String) {
-    if (categoryWasSelected || title.isBlank() || categories.isEmpty()) return
+    if (categoryWasSelected) return
+    if (title.isBlank()) {
+      Log.d(TAG, "inference skip reason=blank_title")
+      return
+    }
+    if (categories.isEmpty()) {
+      Log.d(TAG, "inference skip reason=categories_not_loaded")
+      return
+    }
     val current = mutableState.value
-    if (current.isSubmitting || current.created != null) return
+    if (current.isSubmitting || current.created != null) {
+      Log.d(TAG, "inference skip reason=form_locked")
+      return
+    }
     categoryInferenceJob?.cancel()
     val titleAtRequest = title
     val availableCategories = categories
+    Log.d(
+      TAG,
+      "inference scheduled titleLength=${titleAtRequest.length} categories=${availableCategories.size}",
+    )
     categoryInferenceJob = viewModelScope.launch {
       kotlinx.coroutines.delay(500)
-      if (!canApplyCategorySuggestion(titleAtRequest)) return@launch
-      val suggestion =
-        categoryInference.value.suggest(titleAtRequest, availableCategories) ?: return@launch
+      if (!canApplyCategorySuggestion(titleAtRequest)) {
+        Log.d(TAG, "inference skipped reason=state_changed_after_debounce")
+        return@launch
+      }
+      val suggestion = categoryInference.value.suggest(titleAtRequest, availableCategories)
+      if (suggestion == null) {
+        Log.i(TAG, "inference returned no suggestion titleLength=${titleAtRequest.length}")
+        return@launch
+      }
+      var applied = false
       mutableState.update {
         if (
           it.draft.title == titleAtRequest &&
             !it.isSubmitting &&
             it.created == null &&
             !categoryWasSelected
-        )
+        ) {
+          applied = true
           it.copy(categoryId = suggestion).also { categoryWasInferred = true }
-        else it
+        } else it
       }
+      Log.i(
+        TAG,
+        "inference result categoryId=$suggestion applied=$applied titleLength=${titleAtRequest.length}",
+      )
     }
   }
 

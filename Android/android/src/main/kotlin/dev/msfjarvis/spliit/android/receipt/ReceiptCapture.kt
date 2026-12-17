@@ -8,6 +8,7 @@ package dev.msfjarvis.spliit.android.receipt
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
+
+private const val TAG = "SpliitReceiptOCR"
 
 /** String resources required by [ReceiptCapture]. */
 data class ReceiptCaptureStringIds(
@@ -143,22 +146,43 @@ internal class MlKitReceiptScanner(context: Context) : Closeable {
     TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
   suspend fun scan(uri: Uri, categories: List<ReceiptCategory>): ReceiptScan {
-    val image = InputImage.fromFilePath(appContext, uri)
-    val recognized = recognizer.process(image).awaitResult()
-    val lines =
-      recognized.textBlocks
-        .flatMap { block -> block.lines }
-        .mapNotNull { line ->
-          val bounds = line.boundingBox ?: return@mapNotNull null
-          ReceiptOcrLine(
-            text = line.text,
-            left = bounds.left.toDouble(),
-            top = bounds.top.toDouble(),
-            bottom = bounds.bottom.toDouble(),
-          )
-        }
-    val transcript = if (lines.isEmpty()) recognized.text else ReceiptOcrTranscript.fromLines(lines)
-    return ReceiptText.read(transcript, categories)
+    val started = System.nanoTime()
+    Log.i(TAG, "receipt scan start categories=${categories.size}")
+    return try {
+      val image = InputImage.fromFilePath(appContext, uri)
+      Log.i(
+        TAG,
+        "image loaded width=${image.width} height=${image.height} rotation=${image.rotationDegrees}",
+      )
+      val recognized = recognizer.process(image).awaitResult()
+      val blocks = recognized.textBlocks
+      val lines =
+        blocks
+          .flatMap { block -> block.lines }
+          .mapNotNull { line ->
+            val bounds = line.boundingBox ?: return@mapNotNull null
+            ReceiptOcrLine(
+              text = line.text,
+              left = bounds.left.toDouble(),
+              top = bounds.top.toDouble(),
+              bottom = bounds.bottom.toDouble(),
+            )
+          }
+      val transcript =
+        if (lines.isEmpty()) recognized.text else ReceiptOcrTranscript.fromLines(lines)
+      val scan = ReceiptText.read(transcript, categories)
+      Log.i(
+        TAG,
+        "receipt scan complete elapsedMs=${elapsedMs(started)} blocks=${blocks.size} lines=${lines.size} usedGeometry=${lines.isNotEmpty()} transcriptChars=${transcript.length} hasTitle=${scan.title != null} hasTotal=${scan.total != null} hasDate=${scan.date != null} categoryId=${scan.categoryId}",
+      )
+      scan
+    } catch (cancelled: CancellationException) {
+      Log.i(TAG, "receipt scan cancelled elapsedMs=${elapsedMs(started)}")
+      throw cancelled
+    } catch (error: Exception) {
+      Log.e(TAG, "receipt scan failed elapsedMs=${elapsedMs(started)}", error)
+      throw error
+    }
   }
 
   override fun close() = recognizer.close()
@@ -171,3 +195,5 @@ private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine {
   }
   addOnCanceledListener { continuation.cancel() }
 }
+
+private fun elapsedMs(started: Long): Long = (System.nanoTime() - started) / 1_000_000

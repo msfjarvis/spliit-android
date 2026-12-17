@@ -10,6 +10,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -61,6 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val CAMERA_INITIALIZATION_TIMEOUT_MILLIS = 6_000L
+private const val TAG = "SpliitQr"
 
 /** Resource IDs and localized dynamic copy supplied by the integrating navigation host. */
 data class ScanGroupQrStrings(
@@ -102,6 +104,7 @@ fun ScanGroupQrScreen(
   }
   val permissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+      Log.i(TAG, "camera permission granted=$it")
       cameraGranted = it
     }
   var requestAttempted by remember { mutableStateOf(false) }
@@ -112,35 +115,44 @@ fun ScanGroupQrScreen(
   var notFoundMessage by remember { mutableStateOf<String?>(null) }
 
   LaunchedEffect(Unit) {
+    Log.i(TAG, "qr screen opened cameraGranted=$cameraGranted")
     if (!cameraGranted) {
       requestAttempted = true
       permissionLauncher.launch(Manifest.permission.CAMERA)
     }
   }
   LaunchedEffect(cameraGranted) {
+    Log.i(TAG, "camera availability changed granted=$cameraGranted")
     if (cameraGranted) cameraUnavailable = false
   }
   LaunchedEffect(activePayload) {
     val raw = activePayload ?: return@LaunchedEffect
+    Log.i(TAG, "group payload received chars=${raw.length}")
     val parsed = parseGroupQrPayload(raw)
     if (parsed == null) {
+      Log.i(TAG, "group payload rejected reason=invalid_payload")
       refusedPayload = raw
       message = strings.invalidCode
       activePayload = null
       return@LaunchedEffect
     }
+    Log.i(TAG, "group payload parsed instance=${parsed.instanceUrl} groupId=${parsed.groupId}")
     message = strings.adding
     try {
       val name = resolveGroup(parsed)
       if (name == null) {
+        Log.i(TAG, "group lookup not_found instance=${parsed.instanceUrl}")
         refusedPayload = raw
         notFoundMessage = strings.notFound(parsed.instanceUrl)
       } else {
+        Log.i(TAG, "group lookup found instance=${parsed.instanceUrl}")
         onAdded(ScannedGroup(parsed.instanceUrl, parsed.groupId, name))
       }
     } catch (cancelled: CancellationException) {
+      Log.i(TAG, "group lookup cancelled")
       throw cancelled
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+      Log.e(TAG, "group lookup failed instance=${parsed.instanceUrl}", error)
       // The code is valid; keep it eligible for retry when the user presents it again.
       refusedPayload = null
       message = strings.lookupFailed
@@ -235,9 +247,13 @@ private fun GroupQrCamera(
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
-  val scanner = remember { BarcodeScanning.getClient() }
+  val scanner = remember {
+    Log.i(TAG, "barcode scanner created")
+    BarcodeScanning.getClient()
+  }
   val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
   val acceptedThisFrame = remember { AtomicBoolean(false) }
+  val loggedNonQr = remember { AtomicBoolean(false) }
   val currentScanning by rememberUpdatedState(scanning)
   val currentRefusedPayload by rememberUpdatedState(refusedPayload)
   val currentOnCode by rememberUpdatedState(onCode)
@@ -255,7 +271,13 @@ private fun GroupQrCamera(
     // emulator or a phone with no usable camera would sit on the viewfinder forever.
     val fallback = cameraScope.launch {
       delay(CAMERA_INITIALIZATION_TIMEOUT_MILLIS)
-      if (!bound.get()) currentOnCameraUnavailable()
+      if (!bound.get()) {
+        Log.w(
+          TAG,
+          "camera initialization timed out after ${CAMERA_INITIALIZATION_TIMEOUT_MILLIS}ms",
+        )
+        currentOnCameraUnavailable()
+      }
     }
     val listener = Runnable {
       try {
@@ -280,13 +302,23 @@ private fun GroupQrCamera(
                 val value = barcodes.firstNotNullOfOrNull { barcode ->
                   if (barcode.format == Barcode.FORMAT_QR_CODE) barcode.rawValue else null
                 }
-                if (
-                  value != null &&
-                    value != currentRefusedPayload &&
-                    acceptedThisFrame.compareAndSet(false, true)
-                ) {
-                  currentOnCode(value)
+                if (value != null) {
+                  val accepted =
+                    value != currentRefusedPayload && acceptedThisFrame.compareAndSet(false, true)
+                  Log.i(
+                    TAG,
+                    "barcode detected format=QR chars=${value.length} accepted=$accepted",
+                  )
+                  if (accepted) currentOnCode(value)
+                } else if (barcodes.isNotEmpty() && loggedNonQr.compareAndSet(false, true)) {
+                  Log.i(
+                    TAG,
+                    "barcode detected without QR format=${barcodes.first().format} count=${barcodes.size}",
+                  )
                 }
+              }
+              .addOnFailureListener { error ->
+                Log.e(TAG, "barcode scan failed", error)
               }
               .addOnCompleteListener { proxy.close() }
           }
@@ -298,7 +330,8 @@ private fun GroupQrCamera(
           preview,
           analysis,
         )
-      } catch (_: Exception) {
+      } catch (error: Exception) {
+        Log.e(TAG, "camera initialization failed", error)
         fallback.cancel()
         currentOnCameraUnavailable()
       }

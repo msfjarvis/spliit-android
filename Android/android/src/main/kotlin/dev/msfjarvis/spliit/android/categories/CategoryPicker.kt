@@ -6,6 +6,7 @@
  */
 package dev.msfjarvis.spliit.android.categories
 
+import android.util.Log
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -31,6 +32,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val TAG = "SpliitCategories"
+
 @Composable
 fun CategoryPickerRoute(
   instanceUrl: String,
@@ -46,12 +49,16 @@ fun CategoryPickerRoute(
         } catch (cancelled: CancellationException) {
           throw cancelled
         } catch (error: Exception) {
+          Log.e(TAG, "categories load failed instance=$instanceUrl", error)
           Result.failure(error)
         }
     }
   val loadedCategories = categories?.getOrNull().orEmpty()
   LaunchedEffect(loadedCategories) {
-    if (loadedCategories.isNotEmpty()) onCategoriesLoaded(loadedCategories)
+    if (loadedCategories.isNotEmpty()) {
+      Log.i(TAG, "categories loaded count=${loadedCategories.size} instance=$instanceUrl")
+      onCategoriesLoaded(loadedCategories)
+    }
   }
   if (categories?.isFailure == true) Text(stringResource(R.string.categories_load_error))
   else CategoryPicker(loadedCategories, selected, onSelected)
