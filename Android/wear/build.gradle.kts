@@ -13,11 +13,17 @@ plugins {
 
 android {
   namespace = "dev.msfjarvis.spliit.wear"
-  defaultConfig.applicationId = "dev.msfjarvis.spliit.wear"
+  defaultConfig.applicationId = "dev.msfjarvis.spliit.android"
   defaultConfig.minSdk = 29
   buildFeatures.compose = true
-  defaultConfig.versionCode = 1
-  defaultConfig.versionName = "1.0"
+  defaultConfig.versionCode = 2
+  defaultConfig.versionName = "1.1"
+  buildTypes.create("internal") {
+    matchingFallbacks += "release"
+    signingConfig = signingConfigs["debug"]
+    applicationIdSuffix = ".internal"
+    isDebuggable = true
+  }
 }
 
 dependencies {
@@ -26,6 +32,10 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
+  //noinspection UseTomlInstead
+  implementation("com.google.android.gms:play-services-wearable:19.0.0")
+  //noinspection UseTomlInstead
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.serialization.json)
   //noinspection UseTomlInstead

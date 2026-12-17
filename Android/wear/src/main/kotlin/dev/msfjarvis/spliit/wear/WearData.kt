@@ -62,6 +62,21 @@ internal data class WearGroup(
 
 internal data class WearParticipant(val id: String, val name: String)
 
+internal fun normalizeInstanceBaseUrl(value: String): String {
+  val instance = value.trim().trimEnd('/')
+  val parsed = URI(instance)
+  require(
+    parsed.scheme.equals("https", true) &&
+      !parsed.host.isNullOrBlank() &&
+      parsed.rawUserInfo == null &&
+      parsed.rawQuery == null &&
+      parsed.rawFragment == null
+  ) {
+    "Use an HTTPS instance base URL without credentials, query, or fragment."
+  }
+  return instance
+}
+
 internal data class RecentExpense(
   val id: String,
   val title: String,
@@ -162,10 +177,11 @@ internal class WearRepository(private val context: Context) {
   }
 
   @SuppressLint("RawDispatchersUse")
-  suspend fun inspect(link: String): WearGroup =
+  suspend fun inspect(instanceUrl: String, groupId: String): WearGroup =
     withContext(Dispatchers.IO) {
-      val parsed = parseGroupLink(link)
-      val data = request(parsed.first, "groups.getDetails", input("groupId" to parsed.second))
+      require(groupId.isNotBlank()) { "Group ID must not be blank." }
+      val instance = normalizeInstanceBaseUrl(instanceUrl)
+      val data = request(instance, "groups.getDetails", input("groupId" to groupId))
       val group = data.getValue("group").jsonObject
       val participants =
         group.getValue("participants").jsonArray.map { value ->
@@ -176,8 +192,8 @@ internal class WearRepository(private val context: Context) {
           )
         }
       WearGroup(
-        instance = parsed.first,
-        id = parsed.second,
+        instance = instance,
+        id = groupId,
         name = group.getValue("name").jsonPrimitive.content,
         currencyCode = decodeCurrencyCode(group["currencyCode"]),
         currencySymbol = group["currency"]?.jsonPrimitive?.contentOrNull.orEmpty(),

@@ -39,6 +39,17 @@ class WearDataTest {
   }
 
   @Test
+  fun instanceBaseUrlKeepsItsDeploymentSubpath() {
+    assertEquals(
+      "https://example.test/spliit",
+      normalizeInstanceBaseUrl(" https://example.test/spliit/ "),
+    )
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+      normalizeInstanceBaseUrl("https://user@example.test/spliit")
+    }
+  }
+
+  @Test
   fun missingParticipantBalanceMeansSettledButMalformedEntryFails() {
     val balances = Json.parseToJsonElement("""{"balances":{"other":{"total":12}}}""").jsonObject
     assertEquals(0L, decodeParticipantBalance(balances, "person"))

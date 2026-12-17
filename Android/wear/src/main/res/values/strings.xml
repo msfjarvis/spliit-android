@@ -11,11 +11,9 @@
   <string name="widget_balance">Your balance</string>
   <string name="widget_balance_description">Your real balance in your selected Spliit group</string>
   <string name="setup_description">Choose one group and participant. The widgets refresh from that group’s Spliit server.</string>
-  <string name="group_link_prompt">Paste an HTTPS group link</string>
   <string name="loading_group">Loading group…</string>
   <string name="select_participant">Select yourself below.</string>
   <string name="load_group_failed">Could not load this group.</string>
-  <string name="load_group">Load group</string>
   <string name="group_currency">%1$s (%2$s)</string>
   <string name="saved_synced">Saved and synced.</string>
   <string name="saved_sync_retry">Saved; sync will retry.</string>
@@ -31,6 +29,8 @@
   <string name="sync_failed">Sync failed; try again later.</string>
   <string name="refresh_now">Refresh now</string>
   <string name="choose_group">Choose a group</string>
+  <string name="no_phone_groups">No groups synced yet. Open Spliit on your phone while connected to sync groups.</string>
+  <string name="phone_participant_selected">Your phone’s participant is selected.</string>
   <string name="sync_failed_detail">Could not sync group data.</string>
   <string name="invalid_participant">The selected participant is no longer in this group. Choose a participant again.</string>
   <string name="refresh_expenses_failed">Could not refresh expenses</string>

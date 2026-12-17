@@ -11,11 +11,9 @@
   <string name="widget_balance">Votre solde</string>
   <string name="widget_balance_description">Votre solde réel dans le groupe Spliit sélectionné</string>
   <string name="setup_description">Choisissez un groupe et un participant. Les widgets se synchronisent avec le serveur Spliit de ce groupe.</string>
-  <string name="group_link_prompt">Collez le lien HTTPS d’un groupe</string>
   <string name="loading_group">Chargement du groupe…</string>
   <string name="select_participant">Sélectionnez votre nom ci-dessous.</string>
   <string name="load_group_failed">Impossible de charger ce groupe.</string>
-  <string name="load_group">Charger le groupe</string>
   <string name="group_currency">%1$s (%2$s)</string>
   <string name="saved_synced">Enregistré et synchronisé.</string>
   <string name="saved_sync_retry">Enregistré ; la synchronisation sera relancée.</string>
@@ -31,6 +29,8 @@
   <string name="sync_failed">Échec de la synchronisation ; réessayez plus tard.</string>
   <string name="refresh_now">Synchroniser maintenant</string>
   <string name="choose_group">Choisir un groupe</string>
+  <string name="no_phone_groups">Aucun groupe synchronisé. Ouvrez Spliit sur votre téléphone avec la montre connectée.</string>
+  <string name="phone_participant_selected">Le participant de votre téléphone est sélectionné.</string>
   <string name="sync_failed_detail">Impossible de synchroniser les données du groupe.</string>
   <string name="invalid_participant">Le participant sélectionné ne fait plus partie du groupe. Choisissez-en un autre.</string>
   <string name="refresh_expenses_failed">Impossible d’actualiser les dépenses</string>

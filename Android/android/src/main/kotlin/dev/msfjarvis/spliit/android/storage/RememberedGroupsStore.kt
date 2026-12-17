@@ -10,11 +10,15 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.msfjarvis.spliit.android.domain.SplitMode
 import dev.msfjarvis.spliit.android.domain.defaultsplit.DefaultSplit
 import dev.msfjarvis.spliit.android.instances.InstanceUrl
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -155,6 +159,34 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
     }
   }
 
+  /** Streams the current canonical rows, including later edits, in insertion order. */
+  fun observe(): Flow<List<RememberedGroup>> =
+    dataStore.data
+      .map { preferences ->
+        preferences[GROUPS_KEY]?.let(RememberedGroupsCodec::decode).orEmpty().canonicalized()
+      }
+      .distinctUntilChanged()
+
+  /** Returns the stable publisher identity, creating it once for this installation. */
+  suspend fun wearPublisherEpoch(): String {
+    var epoch = ""
+    dataStore.edit { preferences ->
+      epoch = preferences[WEAR_EPOCH_KEY] ?: java.util.UUID.randomUUID().toString()
+      preferences[WEAR_EPOCH_KEY] = epoch
+    }
+    return epoch
+  }
+
+  /** Atomically allocates a durable, strictly increasing revision for a Wear snapshot. */
+  suspend fun nextWearRevision(): Long {
+    var revision = 0L
+    dataStore.edit { preferences ->
+      revision = Math.addExact(preferences[WEAR_REVISION_KEY] ?: 0L, 1L)
+      preferences[WEAR_REVISION_KEY] = revision
+    }
+    return revision
+  }
+
   /** Returns the saved groups in insertion order. Read and decode failures are propagated. */
   suspend fun list(): List<RememberedGroup> {
     var groups: List<RememberedGroup> = emptyList()
@@ -198,6 +230,8 @@ class RememberedGroupsStore(private val dataStore: DataStore<Preferences>) {
 
   companion object {
     private val GROUPS_KEY = stringPreferencesKey("groups_json")
+    private val WEAR_REVISION_KEY = longPreferencesKey("wear_revision")
+    private val WEAR_EPOCH_KEY = stringPreferencesKey("wear_epoch")
 
     /** Creates a store backed by this application's remembered-groups DataStore. */
     fun from(context: Context): RememberedGroupsStore =

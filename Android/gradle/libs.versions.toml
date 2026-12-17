@@ -37,6 +37,8 @@ sqldelight = "2.3.2"
 sqlite = "2.7.0"
 tracing-perfetto = "1.0.1"
 workmanager = "2.11.2"
+playServicesWearable = "19.0.0"
+kotlinxCoroutinesPlayServices = "1.10.2"
 
 [libraries]
 coil3-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil3" }
@@ -77,6 +79,8 @@ androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "
 mlkit-barcode = "com.google.mlkit:barcode-scanning:17.3.0"
 mlkit-text = "com.google.mlkit:text-recognition:16.0.1"
 mlkit-genai-decision = "com.google.mlkit:genai-decision:1.0.0-alpha1"
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "kotlinxCoroutinesPlayServices" }
 androidx-core = "androidx.core:core:1.19.1"
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-lifecycle-common = { module = "androidx.lifecycle:lifecycle-common", version.ref = "lifecycle" }

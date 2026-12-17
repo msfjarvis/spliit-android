@@ -18,8 +18,11 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -30,6 +33,67 @@ import org.junit.jupiter.api.io.TempDir
 
 class RememberedGroupsStoreTest {
   @TempDir lateinit var directory: File
+
+  @Test
+  fun `wear revisions remain increasing across store recreation`() = runBlocking {
+    val file = File(directory, "wear-revisions.preferences_pb")
+    val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val first =
+      try {
+        RememberedGroupsStore(
+            PreferenceDataStoreFactory.create(
+              scope = firstScope,
+              produceFile = { file },
+            )
+          )
+          .nextWearRevision()
+      } finally {
+        firstScope.cancel()
+      }
+    val secondScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+      val secondStore =
+        RememberedGroupsStore(
+          PreferenceDataStoreFactory.create(
+            scope = secondScope,
+            produceFile = { file },
+          )
+        )
+      assertEquals(1L, first)
+      assertEquals(2L, secondStore.nextWearRevision())
+      val epoch = secondStore.wearPublisherEpoch()
+      assertTrue(epoch.isNotBlank())
+      assertEquals(3L, secondStore.nextWearRevision())
+      assertEquals(epoch, secondStore.wearPublisherEpoch())
+    } finally {
+      secondScope.cancel()
+    }
+  }
+
+  @Test
+  fun `revision-only writes do not emit from observed groups`() = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+      val store =
+        RememberedGroupsStore(
+          PreferenceDataStoreFactory.create(
+            scope = scope,
+            produceFile = { File(directory, "observe-revisions.preferences_pb") },
+          )
+        )
+      val observed =
+        async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+          store.observe().take(2).toList()
+        }
+      assertEquals(1L, store.nextWearRevision())
+      val group = RememberedGroup("https://spliit.app/", "group", "Group")
+      store.add(group)
+
+      assertEquals(listOf(emptyList(), listOf(group)), observed.await())
+    } finally {
+      scope.cancel()
+    }
+  }
 
   @Test
   fun `updates affect only the selected instance and never star and archive together`() =

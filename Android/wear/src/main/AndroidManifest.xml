@@ -15,7 +15,7 @@
     android:label="@string/app_name"
     android:theme="@style/Theme.Spliit.Wear"
     android:usesCleartextTraffic="false">
-    <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+    <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
     <activity android:name=".WearHomeActivity" android:exported="true" android:taskAffinity="dev.msfjarvis.spliit.wear">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
@@ -24,25 +24,35 @@
     </activity>
     <service
       android:name=".RecentExpensesWidgetService"
+      android:label="@string/widget_recent_expenses"
       android:exported="true"
       android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
       <intent-filter>
         <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
       </intent-filter>
       <meta-data
         android:name="androidx.glance.wear.widget.provider"
         android:resource="@xml/recent_expenses_widget_info" />
+      <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/recent_expenses_tile_preview" />
+      <meta-data android:name="tiles_schema_major_version" android:value="1" />
+      <meta-data android:name="tiles_schema_minor_version" android:value="600" />
     </service>
     <service
       android:name=".ParticipantBalanceWidgetService"
+      android:label="@string/widget_balance"
       android:exported="true"
       android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
       <intent-filter>
         <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
       </intent-filter>
       <meta-data
         android:name="androidx.glance.wear.widget.provider"
         android:resource="@xml/participant_balance_widget_info" />
+      <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/balance_tile_preview" />
+      <meta-data android:name="tiles_schema_major_version" android:value="1" />
+      <meta-data android:name="tiles_schema_minor_version" android:value="600" />
     </service>
   </application>
 </manifest>
