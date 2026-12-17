@@ -77,6 +77,7 @@ class ExpenseEntryViewModel(
   private val expenseIds = ExpenseAttemptIds(idGenerator)
   private var categories: List<ExpenseCategory> = emptyList()
   private var categoryWasSelected = false
+  private var categoryWasInferred = false
   private var categoryInferenceJob: kotlinx.coroutines.Job? = null
   private val mutableState =
     MutableStateFlow(
@@ -121,7 +122,7 @@ class ExpenseEntryViewModel(
     }
     val current = mutableState.value
     if (!current.isSubmitting && current.created == null && current.draft.title != previousTitle) {
-      inferCategory(current.draft.title)
+      onTitleChanged(current.draft.title)
     }
   }
 
@@ -130,12 +131,25 @@ class ExpenseEntryViewModel(
     mutableState.update {
       if (it.isSubmitting || it.created != null) it else it.copy(draft = draft, errorMessage = null)
     }
-    if (draft.title != previousTitle) inferCategory(draft.title)
+    val current = mutableState.value
+    if (!current.isSubmitting && current.created == null && current.draft.title != previousTitle) {
+      onTitleChanged(current.draft.title)
+    }
   }
 
   fun updateCategories(value: List<ExpenseCategory>) {
     categories = value
     inferCategory(mutableState.value.draft.title)
+  }
+
+  private fun onTitleChanged(title: String) {
+    categoryInferenceJob?.cancel()
+    categoryInferenceJob = null
+    if (categoryWasInferred) {
+      categoryWasInferred = false
+      mutableState.update { it.copy(categoryId = 0) }
+    }
+    inferCategory(title)
   }
 
   private fun inferCategory(title: String) {
@@ -157,7 +171,7 @@ class ExpenseEntryViewModel(
             it.created == null &&
             !categoryWasSelected
         )
-          it.copy(categoryId = suggestion)
+          it.copy(categoryId = suggestion).also { categoryWasInferred = true }
         else it
       }
     }
@@ -172,6 +186,7 @@ class ExpenseEntryViewModel(
 
   fun updateCategory(value: Int) {
     categoryWasSelected = true
+    categoryWasInferred = false
     mutableState.update {
       if (it.isSubmitting || it.created != null) it else it.copy(categoryId = value)
     }

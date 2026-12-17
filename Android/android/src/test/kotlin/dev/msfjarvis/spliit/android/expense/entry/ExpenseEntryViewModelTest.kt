@@ -59,6 +59,42 @@ class ExpenseEntryViewModelTest {
   }
 
   @Test
+  fun `title change clears an inferred category and blank titles cancel inference`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      val viewModel = viewModelWithInference { _, _ -> 42 }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.updateDraft(viewModel.state.value.draft.copy(title = "Dinner"))
+      advanceTimeBy(500)
+      runCurrent()
+      assertEquals(42, viewModel.state.value.categoryId)
+
+      viewModel.updateDraft(viewModel.state.value.draft.copy(title = ""))
+      advanceUntilIdle()
+
+      assertEquals(0, viewModel.state.value.categoryId)
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  @Test
+  fun `manual category choice is preserved when title changes`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      val viewModel = viewModelWithInference { _, _ -> 42 }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.updateCategory(7)
+      viewModel.updateDraft(viewModel.state.value.draft.copy(title = "Dinner"))
+      advanceUntilIdle()
+
+      assertEquals(7, viewModel.state.value.categoryId)
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  @Test
   fun `manual category selection prevents a pending suggestion`() = runTest {
     Dispatchers.setMain(StandardTestDispatcher(testScheduler))
     try {
