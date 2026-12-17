@@ -614,6 +614,7 @@ internal fun SpliitNavigation(incoming: String?, onIncomingHandled: (String) -> 
                   diagnostics = R.string.settings_diagnostics,
                   exportDebugLogs = R.string.settings_debug_logs,
                   exportDebugLogsDescription = R.string.settings_debug_logs_description,
+                  saveDebugLogs = R.string.settings_debug_logs_save,
                   exportingDebugLogs = R.string.settings_debug_logs_exporting,
                   exportDebugLogsFailed = R.string.settings_debug_logs_failed,
                   version = R.string.settings_version,

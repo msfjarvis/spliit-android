@@ -43,6 +43,7 @@ data class SettingsStringIds(
   @param:StringRes val diagnostics: Int,
   @param:StringRes val exportDebugLogs: Int,
   @param:StringRes val exportDebugLogsDescription: Int,
+  @param:StringRes val saveDebugLogs: Int,
   @param:StringRes val exportingDebugLogs: Int,
   @param:StringRes val exportDebugLogsFailed: Int,
   @param:StringRes val version: Int,
@@ -69,7 +70,9 @@ fun SettingsScreen(
   onDone: () -> Unit,
   onOpenExternalLink: (String) -> Unit,
   onExportDebugLogs: () -> Unit,
+  onSaveDebugLogs: () -> Unit,
   isExportingDebugLogs: Boolean = false,
+  isSavingDebugLogs: Boolean = false,
   debugLogExportError: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
@@ -113,6 +116,7 @@ fun SettingsScreen(
       }
       item(key = "feedback-divider") { HorizontalDivider() }
       item(key = "diagnostics-heading") { SectionHeading(stringResource(strings.diagnostics)) }
+      val exportingLogs = isExportingDebugLogs || isSavingDebugLogs
       item(key = "export-debug-logs") {
         SettingsRow(
           label =
@@ -120,10 +124,24 @@ fun SettingsScreen(
               if (isExportingDebugLogs) strings.exportingDebugLogs else strings.exportDebugLogs
             ),
           description = stringResource(strings.exportDebugLogsDescription),
-          error = if (debugLogExportError) stringResource(strings.exportDebugLogsFailed) else null,
-          enabled = !isExportingDebugLogs,
+          enabled = !exportingLogs,
           onClick = onExportDebugLogs,
         )
+      }
+      item(key = "save-debug-logs") {
+        SettingsRow(
+          label =
+            stringResource(
+              if (isSavingDebugLogs) strings.exportingDebugLogs else strings.saveDebugLogs
+            ),
+          enabled = !exportingLogs,
+          onClick = onSaveDebugLogs,
+        )
+      }
+      if (debugLogExportError) {
+        item(key = "debug-logs-error") {
+          SettingsErrorText(stringResource(strings.exportDebugLogsFailed))
+        }
       }
       item(key = "diagnostics-divider") { HorizontalDivider() }
       item(key = "version") {
@@ -166,7 +184,6 @@ private fun SectionDescription(text: String) {
 private fun SettingsRow(
   label: String,
   description: String? = null,
-  error: String? = null,
   enabled: Boolean = true,
   onClick: () -> Unit,
 ) {
@@ -190,12 +207,15 @@ private fun SettingsRow(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    if (error != null) {
-      Text(
-        text = error,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-      )
-    }
   }
+}
+
+@Composable
+private fun SettingsErrorText(text: String) {
+  Text(
+    text = text,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.error,
+  )
 }

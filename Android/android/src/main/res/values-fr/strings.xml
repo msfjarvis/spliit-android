@@ -202,8 +202,9 @@
   <string name="settings_report">Signaler un problème</string>
   <string name="settings_feedback_description">Signalez un problème sur GitHub pour qu’il puisse être corrigé.</string>
   <string name="settings_diagnostics">Diagnostic</string>
-  <string name="settings_debug_logs">Exporter les journaux de débogage</string>
-  <string name="settings_debug_logs_description">Regroupe les informations sur l’application et l’appareil avec les journaux récents dans un fichier ZIP à partager.</string>
+  <string name="settings_debug_logs">Partager les journaux de débogage</string>
+  <string name="settings_debug_logs_description">Regroupe les informations sur l’application et l’appareil avec les journaux récents dans un fichier ZIP à partager ou à enregistrer.</string>
+  <string name="settings_debug_logs_save">Enregistrer les journaux de débogage</string>
   <string name="settings_debug_logs_exporting">Collecte des journaux…</string>
   <string name="settings_debug_logs_failed">Impossible d’exporter les journaux de débogage. Réessayez.</string>
   <string name="settings_debug_logs_share">Partager les journaux de débogage</string>

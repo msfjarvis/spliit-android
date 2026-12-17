@@ -202,8 +202,9 @@
   <string name="settings_report">Report a problem</string>
   <string name="settings_feedback_description">Report a problem on GitHub so it can be fixed.</string>
   <string name="settings_diagnostics">Diagnostics</string>
-  <string name="settings_debug_logs">Export debug logs</string>
-  <string name="settings_debug_logs_description">Packages app and device details with recent app logs into a ZIP file you can share.</string>
+  <string name="settings_debug_logs">Share debug logs</string>
+  <string name="settings_debug_logs_description">Packages app and device details with recent app logs into a ZIP file you can share or save.</string>
+  <string name="settings_debug_logs_save">Save debug logs</string>
   <string name="settings_debug_logs_exporting">Collecting logs…</string>
   <string name="settings_debug_logs_failed">Couldn’t export debug logs. Try again.</string>
   <string name="settings_debug_logs_share">Share debug logs</string>

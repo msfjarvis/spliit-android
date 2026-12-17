@@ -31,7 +31,7 @@ internal class DebugLogExporter(private val context: Context) {
       val logcat = LogcatCapture.capture()
       val directory = File(context.cacheDir, DIRECTORY_NAME).apply { mkdirs() }
       directory.listFiles()?.filter(File::isFile)?.forEach(File::delete)
-      val fileName = "spliit-debug-${FILE_TIMESTAMP.format(now)}.zip"
+      val fileName = fileName(now)
       val output = File(directory, fileName)
       DebugLogReport.writeArchive(
         output,
@@ -44,9 +44,13 @@ internal class DebugLogExporter(private val context: Context) {
       output
     }
 
-  private companion object {
-    const val DIRECTORY_NAME = "debug-logs"
-    val FILE_TIMESTAMP: DateTimeFormatter =
+  companion object {
+    private const val DIRECTORY_NAME = "debug-logs"
+    private val FILE_TIMESTAMP: DateTimeFormatter =
       DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
+
+    fun suggestedFileName(): String = fileName(Instant.now())
+
+    private fun fileName(now: Instant): String = "spliit-debug-${FILE_TIMESTAMP.format(now)}.zip"
   }
 }
