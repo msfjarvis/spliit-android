@@ -134,6 +134,7 @@ fun ExpenseEntryRoute(
         instanceUrl = instanceUrl,
         selected = state.categoryId,
         onSelected = viewModel::updateCategory,
+        onCategoriesLoaded = viewModel::updateCategories,
       )
       OutlinedTextField(
         value = state.notes,

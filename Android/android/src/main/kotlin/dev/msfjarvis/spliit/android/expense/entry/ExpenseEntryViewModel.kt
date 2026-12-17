@@ -8,6 +8,9 @@ package dev.msfjarvis.spliit.android.expense.entry
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.msfjarvis.spliit.android.categories.ExpenseCategory
+import dev.msfjarvis.spliit.android.categories.ExpenseCategoryInference
+import dev.msfjarvis.spliit.android.categories.MlKitExpenseCategoryInference
 import dev.msfjarvis.spliit.android.detail.GroupParticipant
 import dev.msfjarvis.spliit.android.domain.ExpenseShareRow
 import dev.msfjarvis.spliit.android.domain.SplitMode
@@ -68,8 +71,13 @@ class ExpenseEntryViewModel(
    * behaviour of always minting a new ID for the retry.
    */
   private val submittedExpenseExists: (suspend (expenseId: String) -> Boolean)? = null,
+  categoryInferenceFactory: () -> ExpenseCategoryInference = ::MlKitExpenseCategoryInference,
 ) : ViewModel() {
+  private val categoryInference = lazy(categoryInferenceFactory)
   private val expenseIds = ExpenseAttemptIds(idGenerator)
+  private var categories: List<ExpenseCategory> = emptyList()
+  private var categoryWasSelected = false
+  private var categoryInferenceJob: kotlinx.coroutines.Job? = null
   private val mutableState =
     MutableStateFlow(
       ExpenseEntryUiState(
@@ -90,6 +98,7 @@ class ExpenseEntryViewModel(
   val state = mutableState.asStateFlow()
 
   fun applyReceipt(scan: dev.msfjarvis.spliit.android.domain.receipt.ReceiptScan) {
+    val previousTitle = mutableState.value.draft.title
     mutableState.update { current ->
       if (current.isSubmitting || current.created != null) current
       else {
@@ -110,11 +119,47 @@ class ExpenseEntryViewModel(
         )
       }
     }
+    val current = mutableState.value
+    if (!current.isSubmitting && current.created == null && current.draft.title != previousTitle) {
+      inferCategory(current.draft.title)
+    }
   }
 
   fun updateDraft(draft: ExpenseFormDraft) {
+    val previousTitle = mutableState.value.draft.title
     mutableState.update {
       if (it.isSubmitting || it.created != null) it else it.copy(draft = draft, errorMessage = null)
+    }
+    if (draft.title != previousTitle) inferCategory(draft.title)
+  }
+
+  fun updateCategories(value: List<ExpenseCategory>) {
+    categories = value
+    inferCategory(mutableState.value.draft.title)
+  }
+
+  private fun inferCategory(title: String) {
+    if (categoryWasSelected || title.isBlank() || categories.isEmpty()) return
+    val current = mutableState.value
+    if (current.isSubmitting || current.created != null) return
+    categoryInferenceJob?.cancel()
+    val titleAtRequest = title
+    val availableCategories = categories
+    categoryInferenceJob = viewModelScope.launch {
+      kotlinx.coroutines.delay(500)
+      if (!canApplyCategorySuggestion(titleAtRequest)) return@launch
+      val suggestion =
+        categoryInference.value.suggest(titleAtRequest, availableCategories) ?: return@launch
+      mutableState.update {
+        if (
+          it.draft.title == titleAtRequest &&
+            !it.isSubmitting &&
+            it.created == null &&
+            !categoryWasSelected
+        )
+          it.copy(categoryId = suggestion)
+        else it
+      }
     }
   }
 
@@ -126,6 +171,7 @@ class ExpenseEntryViewModel(
   }
 
   fun updateCategory(value: Int) {
+    categoryWasSelected = true
     mutableState.update {
       if (it.isSubmitting || it.created != null) it else it.copy(categoryId = value)
     }
@@ -170,6 +216,8 @@ class ExpenseEntryViewModel(
       }
       return
     }
+    categoryInferenceJob?.cancel()
+    categoryInferenceJob = null
     mutableState.update { it.copy(isSubmitting = true) }
     val submittedId = expenseIds.currentId
     viewModelScope.launch {
@@ -211,6 +259,22 @@ class ExpenseEntryViewModel(
         mutableState.update { it.copy(isSubmitting = false) }
       }
     }
+  }
+
+  override fun onCleared() {
+    categoryInferenceJob?.cancel()
+    if (categoryInference.isInitialized()) {
+      (categoryInference.value as? AutoCloseable)?.close()
+    }
+    super.onCleared()
+  }
+
+  private fun canApplyCategorySuggestion(title: String): Boolean {
+    val current = mutableState.value
+    return current.draft.title == title &&
+      !current.isSubmitting &&
+      current.created == null &&
+      !categoryWasSelected
   }
 
   private suspend fun recordSuccess(expenseId: String, values: ExpenseFormValues) {

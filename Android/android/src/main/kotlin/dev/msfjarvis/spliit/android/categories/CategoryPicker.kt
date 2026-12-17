@@ -32,7 +32,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun CategoryPickerRoute(instanceUrl: String, selected: Int, onSelected: (Int) -> Unit) {
+fun CategoryPickerRoute(
+  instanceUrl: String,
+  selected: Int,
+  onSelected: (Int) -> Unit,
+  onCategoriesLoaded: (List<ExpenseCategory>) -> Unit = {},
+) {
   val categories by
     produceState<Result<List<ExpenseCategory>>?>(initialValue = null, instanceUrl) {
       value =
@@ -44,8 +49,12 @@ fun CategoryPickerRoute(instanceUrl: String, selected: Int, onSelected: (Int) ->
           Result.failure(error)
         }
     }
+  val loadedCategories = categories?.getOrNull().orEmpty()
+  LaunchedEffect(loadedCategories) {
+    if (loadedCategories.isNotEmpty()) onCategoriesLoaded(loadedCategories)
+  }
   if (categories?.isFailure == true) Text(stringResource(R.string.categories_load_error))
-  else CategoryPicker(categories?.getOrNull().orEmpty(), selected, onSelected)
+  else CategoryPicker(loadedCategories, selected, onSelected)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

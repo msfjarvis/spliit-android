@@ -25,6 +25,7 @@ dependencies {
   implementation(libs.androidx.camera.view)
   implementation(libs.mlkit.barcode)
   implementation(libs.mlkit.text)
+  implementation(libs.mlkit.genai.decision)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
@@ -40,6 +41,7 @@ dependencies {
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.junit.legacy)
   testImplementation(libs.junit.jupiter.api)
+  testImplementation(libs.kotlinx.coroutines.test)
   testRuntimeOnly(libs.junit.jupiter.engine)
   testRuntimeOnly(libs.junit.platform.launcher)
 }

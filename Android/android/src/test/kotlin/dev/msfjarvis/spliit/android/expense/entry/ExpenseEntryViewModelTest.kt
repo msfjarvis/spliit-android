@@ -6,6 +6,8 @@
  */
 package dev.msfjarvis.spliit.android.expense.entry
 
+import dev.msfjarvis.spliit.android.categories.ExpenseCategory
+import dev.msfjarvis.spliit.android.categories.ExpenseCategoryInference
 import dev.msfjarvis.spliit.android.detail.GroupParticipant
 import dev.msfjarvis.spliit.android.domain.SplitMode
 import dev.msfjarvis.spliit.android.domain.expense.ExpenseFormDraft
@@ -15,15 +17,136 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ExpenseEntryViewModelTest {
+  @Test
+  fun `receipt title change triggers category inference`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      val requested = mutableListOf<String>()
+      val viewModel = viewModelWithInference { title, _ ->
+        requested += title
+        42
+      }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.applyReceipt(ReceiptScan(title = "Cafe lunch"))
+
+      advanceTimeBy(500)
+      advanceUntilIdle()
+
+      assertEquals(listOf("Cafe lunch"), requested)
+      assertEquals(42, viewModel.state.value.categoryId)
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  @Test
+  fun `manual category selection prevents a pending suggestion`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      var inferenceCalls = 0
+      val viewModel = viewModelWithInference { _, _ ->
+        inferenceCalls++
+        42
+      }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.updateDraft(viewModel.state.value.draft.copy(title = "Dinner"))
+      advanceTimeBy(250)
+      viewModel.updateCategory(7)
+      advanceTimeBy(500)
+      advanceUntilIdle()
+
+      assertEquals(0, inferenceCalls)
+      assertEquals(7, viewModel.state.value.categoryId)
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  @Test
+  fun `latest title cancels previous inference debounce`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      val requested = mutableListOf<String>()
+      val viewModel = viewModelWithInference { title, _ ->
+        requested += title
+        42
+      }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.updateDraft(viewModel.state.value.draft.copy(title = "Old title"))
+      advanceTimeBy(250)
+      viewModel.applyReceipt(ReceiptScan(title = "New title"))
+      advanceTimeBy(500)
+      advanceUntilIdle()
+
+      assertEquals(listOf("New title"), requested)
+      assertEquals(42, viewModel.state.value.categoryId)
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  @Test
+  fun `late result from an old title cannot replace the latest suggestion`() = runTest {
+    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+    try {
+      val oldResult = CompletableDeferred<Unit>()
+      val viewModel = viewModelWithInference { title, _ ->
+        if (title == "Old title") {
+          kotlinx.coroutines.withContext(NonCancellable) { oldResult.await() }
+          11
+        } else 22
+      }
+      viewModel.updateCategories(sampleCategories)
+      viewModel.updateDraft(viewModel.state.value.draft.copy(title = "Old title"))
+      advanceTimeBy(500)
+      runCurrent()
+      viewModel.applyReceipt(ReceiptScan(title = "New title"))
+      advanceTimeBy(500)
+      runCurrent()
+      assertEquals(22, viewModel.state.value.categoryId)
+
+      oldResult.complete(Unit)
+      advanceUntilIdle()
+
+      assertEquals(22, viewModel.state.value.categoryId)
+    } finally {
+      Dispatchers.resetMain()
+    }
+  }
+
+  private fun viewModelWithInference(suggest: suspend (String, List<ExpenseCategory>) -> Int?) =
+    ExpenseEntryViewModel(
+      instanceUrl = "https://example.com",
+      groupId = "group",
+      participants = listOf(GroupParticipant("a", "Ada")),
+      groupCurrencyCode = "USD",
+      categoryInferenceFactory = { ExpenseCategoryInference(suggest) },
+    )
+
+  private companion object {
+    val sampleCategories =
+      listOf(ExpenseCategory(1, "Food", "Restaurant"), ExpenseCategory(2, "Travel", "Taxi"))
+  }
+
   @Test
   fun `new expense exposes its stable ID for split allocation previews`() {
     val viewModel =
