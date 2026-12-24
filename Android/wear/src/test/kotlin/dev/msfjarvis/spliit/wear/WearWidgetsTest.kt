@@ -34,6 +34,14 @@ class WearWidgetsTest {
       resolveWidgetLayoutMode(params(ContainerInfo.CONTAINER_TYPE_LARGE, 195f, 104f)),
     )
     assertEquals(
+      WidgetLayoutMode.LARGE,
+      resolveWidgetLayoutMode(params(ContainerInfo.CONTAINER_TYPE_TILE_COMPAT, 180f, 136f)),
+    )
+    assertEquals(
+      WidgetLayoutMode.LARGE,
+      resolveWidgetLayoutMode(params(ContainerInfo.CONTAINER_TYPE_SMALL, 180f, 130f)),
+    )
+    assertEquals(
       WidgetLayoutMode.FULL_ROUND,
       resolveWidgetLayoutMode(params(ContainerInfo.CONTAINER_TYPE_LARGE, 200f, 200f)),
     )

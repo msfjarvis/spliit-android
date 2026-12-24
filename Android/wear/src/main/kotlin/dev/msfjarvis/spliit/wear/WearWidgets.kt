@@ -158,7 +158,11 @@ internal data class RecentExpensesWidgetUiState(
 internal fun resolveWidgetLayoutMode(params: WearWidgetParams): WidgetLayoutMode =
   when {
     params.widthDp >= 180f && params.heightDp >= 180f -> WidgetLayoutMode.FULL_ROUND
-    params.containerType == ContainerInfo.CONTAINER_TYPE_LARGE -> WidgetLayoutMode.LARGE
+    params.containerType == ContainerInfo.CONTAINER_TYPE_SMALL && params.heightDp < 90f ->
+      WidgetLayoutMode.SMALL
+    params.containerType == ContainerInfo.CONTAINER_TYPE_LARGE ||
+      params.containerType == ContainerInfo.CONTAINER_TYPE_TILE_COMPAT ||
+      params.heightDp >= 90f -> WidgetLayoutMode.LARGE
     else -> WidgetLayoutMode.SMALL
   }
 
@@ -352,7 +356,7 @@ internal fun buildRecentExpensesDocument(
       WidgetLayoutMode.LARGE ->
         RecentExpensesLargeContent(
           state = uiState,
-          isTall = params.heightDp >= 120f,
+          heightDp = params.heightDp,
           isNarrow = params.widthDp <= 165f,
           openApp = openApp,
         )
@@ -574,7 +578,8 @@ private fun BalanceHeroReadout(
   val amountSp =
     when {
       !state.hasLiveAmount -> baseAmountSp * 0.48f
-      state.amountText.length >= 10 -> baseAmountSp * 0.70f
+      state.amountText.length >= 11 -> baseAmountSp * 0.64f
+      state.amountText.length >= 9 -> baseAmountSp * 0.74f
       state.amountText.length >= 8 -> baseAmountSp * 0.84f
       else -> baseAmountSp
     }
@@ -692,10 +697,20 @@ private fun RecentExpensesFullRoundContent(
 @Composable
 private fun RecentExpensesLargeContent(
   state: RecentExpensesWidgetUiState,
-  isTall: Boolean,
+  heightDp: Float,
   isNarrow: Boolean,
   openApp: RemoteAction,
 ) {
+  val isExtraTall = heightDp >= 132f
+  val isTall = heightDp >= 118f
+  val eyebrow = state.groupName.ifBlank { state.headerLabel }.uppercase()
+  val rowHeight =
+    when {
+      isExtraTall -> 46f
+      isTall -> 42f
+      else -> 38f
+    }
+
   RemoteColumn(
     modifier = RemoteModifier.fillMaxSize().clickable(openApp),
     horizontalAlignment = RemoteAlignment.CenterHorizontally,
@@ -707,7 +722,7 @@ private fun RecentExpensesLargeContent(
       horizontalArrangement = RemoteArrangement.SpaceBetween,
     ) {
       SingleLineText(
-        text = state.headerLabel,
+        text = eyebrow,
         color = WidgetColors.Mint,
         fontSizeSp = 9.5f,
         fontWeight = RemoteFontWeight.SemiBold,
@@ -736,15 +751,17 @@ private fun RecentExpensesLargeContent(
         verticalArrangement = RemoteArrangement.spacedBy((if (isTall) 6f else 5f).rdp),
       ) {
         state.rows.take(2).forEach { row ->
+          val baseAmountSp = if (isNarrow) 10.2f else 11f
+          val fittedAmountSp = if (row.amountText.length >= 8) baseAmountSp - 0.8f else baseAmountSp
           ExpensePillRow(
             row = row,
             onClick = openApp,
-            rowHeightDp = if (isTall) 42f else 38f,
-            badgeSizeDp = if (isNarrow) 24f else if (isTall) 28f else 26f,
-            iconSizeDp = if (isNarrow) 12.5f else 14f,
+            rowHeightDp = rowHeight,
+            badgeSizeDp = if (isNarrow) 24f else if (isExtraTall) 30f else if (isTall) 28f else 26f,
+            iconSizeDp = if (isNarrow) 12.5f else if (isExtraTall) 15f else 14f,
             titleSp = if (isNarrow) 10.5f else 11.5f,
             subtitleSp = if (isNarrow) 9f else 9.5f,
-            amountSp = if (isNarrow) 10.2f else 11f,
+            amountSp = fittedAmountSp,
             padStartDp = if (isNarrow) 5f else 6f,
             padEndDp = if (isNarrow) 8f else 11f,
             gapDp = if (isNarrow) 5f else 7f,
@@ -1143,6 +1160,18 @@ private val Preview45mmRoundParams =
     cornerRadiusDp = 113.5f,
   )
 
+@SuppressLint("RestrictedApi")
+private val PreviewTileCompatParams =
+  WearWidgetParams(
+    instanceId = WidgetInstanceId(namespace = "preview", id = 103),
+    containerType = ContainerInfo.CONTAINER_TYPE_TILE_COMPAT,
+    widthDp = 180f,
+    heightDp = 136f,
+    horizontalPaddingDp = 12f,
+    verticalPaddingDp = 12f,
+    cornerRadiusDp = 28f,
+  )
+
 @Composable
 private fun RecentExpensesPreview(params: WearWidgetParams) {
   val context = LocalContext.current
@@ -1212,3 +1241,19 @@ private fun BalancePickerPreview(
 )
 @Composable
 private fun BalanceFullRoundPreview() = BalancePreview(Preview45mmRoundParams)
+
+@Preview(
+  name = "Balance • tile compat",
+  device = "spec:width=227dp,height=227dp,dpi=320",
+  backgroundColor = 0xFF000000,
+)
+@Composable
+private fun BalanceTileCompatPreview() = BalancePreview(PreviewTileCompatParams)
+
+@Preview(
+  name = "Recent expenses • tile compat",
+  device = "spec:width=227dp,height=227dp,dpi=320",
+  backgroundColor = 0xFF000000,
+)
+@Composable
+private fun RecentExpensesTileCompatPreview() = RecentExpensesPreview(PreviewTileCompatParams)
