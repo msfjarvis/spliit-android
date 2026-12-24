@@ -14,7 +14,6 @@ import android.util.Log
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.rememberPendingIntentAction
 import androidx.compose.remote.creation.compose.capture.RemoteImageVector
-import androidx.compose.remote.creation.compose.capture.path
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -23,8 +22,8 @@ import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
+import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
 import androidx.compose.remote.creation.compose.layout.RemoteRow
-import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.border
@@ -35,16 +34,11 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
 import androidx.compose.remote.creation.compose.modifier.height
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.shaders.RemoteBrush
-import androidx.compose.remote.creation.compose.shaders.solidColor
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
-import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
-import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
-import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
-import androidx.compose.remote.creation.compose.state.min
+import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -73,7 +67,14 @@ import androidx.glance.wear.tooling.preview.RectangularAllWidgetPreviewParams
 import androidx.glance.wear.tooling.preview.RoundAllWidgetPreviewParams
 import androidx.glance.wear.tooling.preview.SquircleAllWidgetPreviewParams
 import androidx.glance.wear.tooling.preview.WearWidgetPreview
+import androidx.wear.compose.remote.material3.RemoteBorderStroke
+import androidx.wear.compose.remote.material3.RemoteButton
+import androidx.wear.compose.remote.material3.RemoteButtonDefaults
+import androidx.wear.compose.remote.material3.RemoteCurvedProgressIndicator
 import androidx.wear.compose.remote.material3.RemoteIcon
+import androidx.wear.compose.remote.material3.RemoteIconButton
+import androidx.wear.compose.remote.material3.RemoteIconButtonDefaults
+import androidx.wear.compose.remote.material3.RemoteProgressIndicatorDefaults
 import androidx.wear.compose.remote.material3.RemoteText
 import kotlin.math.PI
 import kotlin.math.abs
@@ -87,24 +88,26 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private val WidgetOledBlack = Color(0xFF000000)
-private val WidgetCardBackground = Color(0xFF14181B)
-private val WidgetSurface = Color(0xFF262B30)
-private val WidgetRowSurface = Color(0xFF21262A)
-private val WidgetBorder = Color(0xFF394047)
-private val WidgetRowBorder = Color(0xFF32383E)
-private val WidgetBadgeCircle = Color(0xFF32373D)
-private val WidgetMint = Color(0xFF84E8B2)
-private val WidgetMintBright = Color(0xFF8CEEB8)
-private val WidgetMintContainer = Color(0xFF1E352A)
-private val WidgetCoral = Color(0xFFE97254)
-private val WidgetCoralContainer = Color(0xFF3B221C)
-private val WidgetAmber = Color(0xFFFFD180)
-private val WidgetTrack = Color(0xFF24292C)
-private val WidgetTextPrimary = Color(0xFFF3F5F7)
-private val WidgetTextSecondary = Color(0xFFB4BCC2)
-private val WidgetHeaderText = Color(0xFFD5DCE1)
-private val WidgetPlusSurface = Color(0xFF2B2F34)
+private object WidgetColors {
+  val OledBlack = Color(0xFF000000)
+  val CardBackground = Color(0xFF14181B)
+  val Surface = Color(0xFF262B30)
+  val RowSurface = Color(0xFF21262A)
+  val Border = Color(0xFF394047)
+  val RowBorder = Color(0xFF32383E)
+  val BadgeCircle = Color(0xFF32373D)
+  val Mint = Color(0xFF84E8B2)
+  val MintBright = Color(0xFF8CEEB8)
+  val MintContainer = Color(0xFF1E352A)
+  val Coral = Color(0xFFE97254)
+  val CoralContainer = Color(0xFF3B221C)
+  val Amber = Color(0xFFFFD180)
+  val Track = Color(0xFF24292C)
+  val TextPrimary = Color(0xFFF3F5F7)
+  val TextSecondary = Color(0xFFB4BCC2)
+  val HeaderText = Color(0xFFD5DCE1)
+  val PlusSurface = Color(0xFF2B2F34)
+}
 
 internal enum class WidgetLayoutMode {
   SMALL,
@@ -112,17 +115,21 @@ internal enum class WidgetLayoutMode {
   FULL_ROUND,
 }
 
-internal enum class BalanceTone {
-  POSITIVE,
-  NEGATIVE,
-  SETTLED,
-  NEUTRAL,
+internal enum class BalanceTone(
+  val accent: Color,
+  val arc: Color,
+  val badgeContainer: Color,
+  val rightProgress: Float,
+) {
+  POSITIVE(WidgetColors.MintBright, WidgetColors.Mint, WidgetColors.MintContainer, 0.72f),
+  NEGATIVE(WidgetColors.Coral, WidgetColors.Coral, WidgetColors.CoralContainer, 0.72f),
+  SETTLED(WidgetColors.Mint, WidgetColors.Mint, WidgetColors.MintContainer, 1f),
+  NEUTRAL(WidgetColors.TextPrimary, WidgetColors.Border, WidgetColors.BadgeCircle, 0f),
 }
 
 internal data class BalanceWidgetUiState(
   val headerLabel: String,
   val initials: String,
-  val groupName: String,
   val amountText: String,
   val detailText: String,
   val actionLabel: String,
@@ -145,7 +152,6 @@ internal data class RecentExpensesWidgetUiState(
   val rows: List<ExpenseRowUiModel>,
   val statusMessage: String?,
   val staleBanner: String?,
-  val actionLabel: String,
   val fullActionLabel: String,
 )
 
@@ -158,9 +164,11 @@ internal fun resolveWidgetLayoutMode(params: WearWidgetParams): WidgetLayoutMode
 
 internal fun participantInitials(name: String): String {
   val parts = name.trim().split(Regex("\\s+")).filter(String::isNotBlank)
-  if (parts.isEmpty()) return "$"
-  if (parts.size == 1) return parts[0].take(2).uppercase()
-  return (parts.first().take(1) + parts.last().take(1)).uppercase()
+  return when (parts.size) {
+    0 -> "$"
+    1 -> parts[0].take(2).uppercase()
+    else -> (parts.first().take(1) + parts.last().take(1)).uppercase()
+  }
 }
 
 internal fun toBalanceWidgetUiState(context: Context, state: WearSnapshot): BalanceWidgetUiState {
@@ -193,12 +201,13 @@ internal fun toBalanceWidgetUiState(context: Context, state: WearSnapshot): Bala
       balance < 0L -> context.getString(R.string.balance_owes, state.participantName)
       else -> context.getString(R.string.balance_settled, state.participantName)
     }
-  val headerLabel =
-    state.participantName.trim().ifBlank { context.getString(R.string.widget_balance) }.uppercase()
   return BalanceWidgetUiState(
-    headerLabel = headerLabel,
+    headerLabel =
+      state.participantName
+        .trim()
+        .ifBlank { context.getString(R.string.widget_balance) }
+        .uppercase(),
     initials = participantInitials(state.participantName),
-    groupName = state.groupName.ifBlank { context.getString(R.string.choose_group) },
     amountText = amountText,
     detailText = detailText,
     actionLabel = context.getString(R.string.widget_open_spliit),
@@ -225,9 +234,7 @@ internal fun toRecentExpensesWidgetUiState(
         if (state.error != null) R.string.refresh_failed_saved_data
         else R.string.saved_data_out_of_date
       )
-    } else {
-      null
-    }
+    } else null
   val rows =
     state.recentExpenses.map { expense ->
       val paidByMe =
@@ -253,7 +260,6 @@ internal fun toRecentExpensesWidgetUiState(
     rows = rows,
     statusMessage = statusMessage,
     staleBanner = staleBanner,
-    actionLabel = context.getString(R.string.widget_view_all),
     fullActionLabel = context.getString(R.string.widget_view_all_transactions),
   )
 }
@@ -290,20 +296,15 @@ class RecentExpensesWidget : GlanceWearWidget() {
   override suspend fun provideWidgetData(
     context: Context,
     params: WearWidgetParams,
-  ): WearWidgetData {
-    val snapshot = WearRepository(context).snapshot()
-    return buildRecentExpensesDocument(context, params, snapshot)
-  }
+  ): WearWidgetData =
+    buildRecentExpensesDocument(context, params, WearRepository(context).snapshot())
 }
 
 class ParticipantBalanceWidget : GlanceWearWidget() {
   override suspend fun provideWidgetData(
     context: Context,
     params: WearWidgetParams,
-  ): WearWidgetData {
-    val snapshot = WearRepository(context).snapshot()
-    return buildBalanceDocument(context, params, snapshot)
-  }
+  ): WearWidgetData = buildBalanceDocument(context, params, WearRepository(context).snapshot())
 }
 
 @AssociateWithGlanceWearWidget(RecentExpensesWidget::class)
@@ -322,26 +323,15 @@ internal fun buildBalanceDocument(
   snapshot: WearSnapshot,
 ): WearWidgetDocument {
   val uiState = toBalanceWidgetUiState(context, snapshot)
-  val layoutMode = resolveWidgetLayoutMode(params)
+  val mode = resolveWidgetLayoutMode(params)
   val density = context.resources.displayMetrics.density
-  val isFullRound = layoutMode == WidgetLayoutMode.FULL_ROUND
-  val backgroundColor = if (isFullRound) WidgetOledBlack else WidgetCardBackground
-  return WearWidgetDocument(
-    edgeToEdge = isFullRound,
-    background = { RemoteBox(RemoteModifier.fillMaxSize().background(backgroundColor.rc)) },
-  ) {
+  return wearDocument(isFullRound = mode == WidgetLayoutMode.FULL_ROUND) {
     val openApp = rememberOpenWearAppAction(requestCode = 1)
-    when (layoutMode) {
+    when (mode) {
       WidgetLayoutMode.FULL_ROUND ->
-        BalanceFullRoundContent(
-          state = uiState,
-          widthDp = params.widthDp,
-          heightDp = params.heightDp,
-          density = density,
-          openApp = openApp,
-        )
-      WidgetLayoutMode.LARGE -> BalanceLargeContent(state = uiState, openApp = openApp)
-      WidgetLayoutMode.SMALL -> BalanceSmallContent(state = uiState, openApp = openApp)
+        BalanceFullRoundContent(uiState, params.widthDp, params.heightDp, density, openApp)
+      WidgetLayoutMode.LARGE -> BalanceLargeContent(uiState, openApp)
+      WidgetLayoutMode.SMALL -> BalanceSmallContent(uiState, openApp)
     }
   }
 }
@@ -352,72 +342,50 @@ internal fun buildRecentExpensesDocument(
   snapshot: WearSnapshot,
 ): WearWidgetDocument {
   val uiState = toRecentExpensesWidgetUiState(context, snapshot)
-  val layoutMode = resolveWidgetLayoutMode(params)
+  val mode = resolveWidgetLayoutMode(params)
   val density = context.resources.displayMetrics.density
-  val isFullRound = layoutMode == WidgetLayoutMode.FULL_ROUND
-  val backgroundColor = if (isFullRound) WidgetOledBlack else WidgetCardBackground
-  return WearWidgetDocument(
-    edgeToEdge = isFullRound,
-    background = { RemoteBox(RemoteModifier.fillMaxSize().background(backgroundColor.rc)) },
-  ) {
+  return wearDocument(isFullRound = mode == WidgetLayoutMode.FULL_ROUND) {
     val openApp = rememberOpenWearAppAction(requestCode = 2)
-    when (layoutMode) {
+    when (mode) {
       WidgetLayoutMode.FULL_ROUND ->
-        RecentExpensesFullRoundContent(
-          state = uiState,
-          widthDp = params.widthDp,
-          heightDp = params.heightDp,
-          density = density,
-          openApp = openApp,
-        )
+        RecentExpensesFullRoundContent(uiState, params.widthDp, params.heightDp, density, openApp)
       WidgetLayoutMode.LARGE ->
         RecentExpensesLargeContent(
           state = uiState,
-          isTallCard = params.heightDp >= 120f,
-          isNarrowCard = params.widthDp <= 155f,
+          isTall = params.heightDp >= 120f,
+          isNarrow = params.widthDp <= 165f,
           openApp = openApp,
         )
-      WidgetLayoutMode.SMALL -> RecentExpensesSmallContent(state = uiState, openApp = openApp)
+      WidgetLayoutMode.SMALL -> RecentExpensesSmallContent(uiState, openApp)
     }
   }
+}
+
+private fun wearDocument(
+  isFullRound: Boolean,
+  content: @RemoteComposable @Composable () -> Unit,
+): WearWidgetDocument {
+  val bg = if (isFullRound) WidgetColors.OledBlack else WidgetColors.CardBackground
+  return WearWidgetDocument(
+    edgeToEdge = isFullRound,
+    background = { RemoteBox(RemoteModifier.fillMaxSize().background(bg.rc)) },
+    content = content,
+  )
 }
 
 @RemoteComposable
 @Composable
 private fun rememberOpenWearAppAction(requestCode: Int): RemoteAction =
   rememberPendingIntentAction { ctx ->
-    val intent = Intent(ctx, WearHomeActivity::class.java)
     PendingIntent.getActivity(
       ctx,
       requestCode,
-      intent,
+      Intent(ctx, WearHomeActivity::class.java),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
   }
 
-private fun BalanceTone.accentColor(): Color =
-  when (this) {
-    BalanceTone.POSITIVE -> WidgetMintBright
-    BalanceTone.NEGATIVE -> WidgetCoral
-    BalanceTone.SETTLED -> WidgetMint
-    BalanceTone.NEUTRAL -> WidgetTextPrimary
-  }
-
-private fun BalanceTone.arcColor(): Color =
-  when (this) {
-    BalanceTone.POSITIVE -> WidgetMint
-    BalanceTone.NEGATIVE -> WidgetCoral
-    BalanceTone.SETTLED -> WidgetMint
-    BalanceTone.NEUTRAL -> WidgetBorder
-  }
-
-private fun BalanceTone.badgeContainerColor(): Color =
-  when (this) {
-    BalanceTone.POSITIVE -> WidgetMintContainer
-    BalanceTone.NEGATIVE -> WidgetCoralContainer
-    BalanceTone.SETTLED -> WidgetMintContainer
-    BalanceTone.NEUTRAL -> WidgetBadgeCircle
-  }
+// --- Balance widget layouts ---
 
 @RemoteComposable
 @Composable
@@ -428,150 +396,51 @@ private fun BalanceFullRoundContent(
   density: Float,
   openApp: RemoteAction,
 ) {
-  val handshakeIcon = remember { createHandshakeVector() }
-  val addIcon = remember { createPlusVector() }
-  val accentColor = state.tone.accentColor()
-  val arcColor = state.tone.arcColor()
-  val badgeBgColor = state.tone.badgeContainerColor()
-
-  val diameterDp = min(widthDp, heightDp)
-  val scale = diameterDp / 227f
-  val centerXPx = (widthDp * density) / 2f
-  val centerYPx = (heightDp * density) / 2f
-  val radiusPx = (diameterDp * density) / 2f
-  val headerRadiusPx = radiusPx - (19.5f * scale * density)
-  val amountFontSp =
-    when {
-      !state.hasLiveAmount -> 16f * scale
-      state.amountText.length >= 10 -> 24f * scale
-      state.amountText.length >= 8 -> 29f * scale
-      else -> 35f * scale
-    }
+  val scale = min(widthDp, heightDp) / 227f
+  val arcColors =
+    RemoteProgressIndicatorDefaults.colors(
+      indicatorColor = state.tone.arc.rc,
+      trackColor = WidgetColors.Track.rc,
+    )
+  val stroke = (5.5f * scale).rdp
+  val arcPadding = (11f * scale).rdp
 
   RemoteBox(modifier = RemoteModifier.fillMaxSize().clickable(openApp)) {
-    // Outer symmetrical progress arcs and curved participant header with initials badge.
-    // DrawTextOnCircle does not resolve variable IDs on the player, so use constant pixel floats.
-    RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
-      val diameter = min(width, height)
-      val cx = width / 2f.rf
-      val cy = height / 2f.rf
-
-      val strokePx = (5.5f * scale).rdp.toPx()
-      val arcInsetPx = (11f * scale).rdp.toPx()
-      val arcRadius = (diameter / 2f.rf) - arcInsetPx - (strokePx / 2f.rf)
-      val arcDimen = arcRadius * 2f.rf
-      val arcTopLeft = RemoteOffset(cx - arcRadius, cy - arcRadius)
-      val arcSize = RemoteSize(arcDimen, arcDimen)
-
-      val trackPaint = RemotePaint {
-        color = WidgetTrack.rc
-        style = RemotePaintingStyle.Stroke
-        strokeWidth = strokePx
-        strokeCap = RemoteStrokeCap.Round
-      }
-      val activePaint = RemotePaint {
-        color = arcColor.rc
-        style = RemotePaintingStyle.Stroke
-        strokeWidth = strokePx
-        strokeCap = RemoteStrokeCap.Round
-      }
-
-      val rightProgressSweep =
-        when (state.tone) {
-          BalanceTone.POSITIVE -> 58f
-          BalanceTone.NEGATIVE -> 58f
-          BalanceTone.SETTLED -> 82f
-          BalanceTone.NEUTRAL -> 0f
-        }
-
-      drawArc(
-        paint = if (state.hasLiveAmount) activePaint else trackPaint,
-        startAngle = 152f.rf,
-        sweepAngle = 82f.rf,
-        useCenter = false,
-        topLeft = arcTopLeft,
-        size = arcSize,
-      )
-      drawArc(
-        paint = trackPaint,
-        startAngle = 306f.rf,
-        sweepAngle = 82f.rf,
-        useCenter = false,
-        topLeft = arcTopLeft,
-        size = arcSize,
-      )
-      if (rightProgressSweep > 0f) {
-        drawArc(
-          paint = activePaint,
-          startAngle = 306f.rf,
-          sweepAngle = rightProgressSweep.rf,
-          useCenter = false,
-          topLeft = arcTopLeft,
-          size = arcSize,
-        )
-      }
-
-      val headerText = state.headerLabel.take(14)
-      val badgeDiameterPx = 14f * scale * density
-      val badgeAngleRad = (253.5 * PI / 180.0)
-      val badgeCx =
-        centerXPx + (headerRadiusPx + 2f * scale * density) * cos(badgeAngleRad).toFloat()
-      val badgeCy =
-        centerYPx + (headerRadiusPx + 2f * scale * density) * sin(badgeAngleRad).toFloat()
-
-      drawCircle(
-        paint =
-          RemotePaint {
-            color = accentColor.rc
-            style = RemotePaintingStyle.Fill
-          },
-        radius = (badgeDiameterPx / 2f + 0.75f * scale * density).rf,
-        center = RemoteOffset(badgeCx.rf, badgeCy.rf),
-      )
-      drawCircle(
-        paint =
-          RemotePaint {
-            color = badgeBgColor.rc
-            style = RemotePaintingStyle.Fill
-          },
-        radius = (badgeDiameterPx / 2f).rf,
-        center = RemoteOffset(badgeCx.rf, badgeCy.rf),
-      )
-
-      val initialsPaint = RemotePaint {
-        textSize = (6.6f * scale * density).rf
-        style = RemotePaintingStyle.Fill
-        color = accentColor.rc
-        typeface = RemoteTypeface.Named("sans-serif", weight = 700)
-      }
-      drawTextOnCircle(
-        text = state.initials.rs,
-        center = RemoteOffset(centerXPx.rf, centerYPx.rf),
-        radius = (headerRadiusPx - 1.1f * scale * density).rf,
-        startAngle = 253.5f.rf,
-        warpRadiusOffset = 0f.rf,
-        paint = initialsPaint,
-        alignment = RemoteDrawScope.CircularAlignment.Center,
-        placement = RemoteDrawScope.CircularPlacement.Outside,
-      )
-
-      val labelPaint = RemotePaint {
-        textSize = (10f * scale * density).rf
-        style = RemotePaintingStyle.Fill
-        color = WidgetTextPrimary.rc
-        typeface = RemoteTypeface.Named("sans-serif", weight = 600)
-      }
-      drawTextOnCircle(
-        text = headerText.rs,
-        center = RemoteOffset(centerXPx.rf, centerYPx.rf),
-        radius = (headerRadiusPx - 1.5f * scale * density).rf,
-        startAngle = 275f.rf,
-        warpRadiusOffset = 0f.rf,
-        paint = labelPaint,
-        alignment = RemoteDrawScope.CircularAlignment.Center,
-        placement = RemoteDrawScope.CircularPlacement.Outside,
-      )
-    }
+    // Left + right symmetrical arcs via off-the-shelf RemoteCurvedProgressIndicator
+    RemoteCurvedProgressIndicator(
+      progress = (if (state.hasLiveAmount) 1f else 0f).rf,
+      startAngle = 152f.rf,
+      sweepAngle = 82f.rf,
+      colors = arcColors,
+      strokeWidth = stroke,
+      padding = arcPadding,
+      gapAngleDegrees = 0f.rf,
+      dotCollapsible = false.rb,
+    )
+    RemoteCurvedProgressIndicator(
+      progress = state.tone.rightProgress.rf,
+      startAngle = 306f.rf,
+      sweepAngle = 82f.rf,
+      colors = arcColors,
+      strokeWidth = stroke,
+      padding = arcPadding,
+      gapAngleDegrees = 0f.rf,
+      dotCollapsible = false.rb,
+    )
+    CurvedHeaderCanvas(
+      text = state.headerLabel.take(14),
+      widthDp = widthDp,
+      heightDp = heightDp,
+      density = density,
+      insetDp = 19.5f * scale,
+      textSp = 10f * scale,
+      textWeight = 600,
+      textColor = WidgetColors.TextPrimary,
+      startAngle = 275f,
+      leadingBadgeInitials = state.initials,
+      leadingBadgeAccent = state.tone.accent,
+      leadingBadgeContainer = state.tone.badgeContainer,
+    )
 
     RemoteColumn(
       modifier =
@@ -585,75 +454,33 @@ private fun BalanceFullRoundContent(
       horizontalAlignment = RemoteAlignment.CenterHorizontally,
       verticalArrangement = RemoteArrangement.SpaceBetween,
     ) {
-      RemoteColumn(horizontalAlignment = RemoteAlignment.CenterHorizontally) {
-        RemoteText(
-          text = state.amountText.rs,
-          color = accentColor.rc,
-          fontSize = amountFontSp.rsp,
-          fontWeight = RemoteFontWeight.Bold,
-          textAlign = RemoteTextAlign.Center,
-          overflow = RemoteTextOverflow.Ellipsis,
-          maxLines = if (state.hasLiveAmount) 1 else 2,
-          style =
-            if (state.hasLiveAmount) RemoteTextStyle(letterSpacing = (-0.6f).rsp)
-            else RemoteTextStyle.Default,
-        )
-        RemoteText(
-          text = state.detailText.rs,
-          color = (if (state.isStale) WidgetAmber else WidgetTextSecondary).rc,
-          fontSize = (12f * scale).rsp,
-          fontWeight = RemoteFontWeight.Normal,
-          textAlign = RemoteTextAlign.Center,
-          overflow = RemoteTextOverflow.Ellipsis,
-          maxLines = 1,
-          modifier = RemoteModifier.padding(top = (2f * scale).rdp),
-        )
-      }
-
+      BalanceHeroReadout(state = state, baseAmountSp = 35f * scale, detailSp = 12f * scale)
       RemoteColumn(
         horizontalAlignment = RemoteAlignment.CenterHorizontally,
         verticalArrangement = RemoteArrangement.spacedBy((9f * scale).rdp),
       ) {
-        RemoteRow(
-          modifier =
-            RemoteModifier.height((36f * scale).rdp)
-              .clip(RemoteRoundedCornerShape(50))
-              .background(WidgetSurface.rc, RemoteRoundedCornerShape(50))
-              .border(0.75f.rdp, WidgetBorder.rc, RemoteRoundedCornerShape(50))
-              .clickable(openApp)
-              .padding(start = (14f * scale).rdp, end = (16f * scale).rdp),
-          verticalAlignment = RemoteAlignment.CenterVertically,
-          horizontalArrangement = RemoteArrangement.spacedBy((7f * scale).rdp),
+        ActionPillButton(
+          label = state.actionLabel,
+          onClick = openApp,
+          heightDp = 36f * scale,
+          fontSp = 12.5f * scale,
+          leadingIcon = WearWidgetIcons.Handshake,
+          iconSizeDp = 16f * scale,
+        )
+        RemoteIconButton(
+          onClick = openApp,
+          modifier = RemoteModifier.size((22f * scale).rdp),
+          colors =
+            RemoteIconButtonDefaults.filledIconButtonColors(
+              containerColor = WidgetColors.PlusSurface.rc,
+              contentColor = WidgetColors.TextSecondary.rc,
+            ),
+          border = RemoteBorderStroke(0.5f.rdp, WidgetColors.Border.rc),
         ) {
           RemoteIcon(
-            imageVector = handshakeIcon,
-            contentDescription = null,
-            tint = WidgetTextPrimary.rc,
-            modifier = RemoteModifier.size((16f * scale).rdp),
-          )
-          RemoteText(
-            text = state.actionLabel.rs,
-            color = WidgetTextPrimary.rc,
-            fontSize = (12.5f * scale).rsp,
-            fontWeight = RemoteFontWeight.SemiBold,
-            overflow = RemoteTextOverflow.Ellipsis,
-            maxLines = 1,
-          )
-        }
-
-        RemoteBox(
-          modifier =
-            RemoteModifier.size((22f * scale).rdp)
-              .clip(RemoteCircleShape)
-              .background(WidgetPlusSurface.rc, RemoteCircleShape)
-              .border(0.5f.rdp, WidgetBorder.rc, RemoteCircleShape)
-              .clickable(openApp),
-          contentAlignment = RemoteAlignment.Center,
-        ) {
-          RemoteIcon(
-            imageVector = addIcon,
+            imageVector = WearWidgetIcons.Add,
             contentDescription = state.actionLabel.rs,
-            tint = WidgetTextSecondary.rc,
+            tint = WidgetColors.TextSecondary.rc,
             modifier = RemoteModifier.size((12f * scale).rdp),
           )
         }
@@ -665,103 +492,73 @@ private fun BalanceFullRoundContent(
 @RemoteComposable
 @Composable
 private fun BalanceLargeContent(state: BalanceWidgetUiState, openApp: RemoteAction) {
-  val handshakeIcon = remember { createHandshakeVector() }
-  val accentColor = state.tone.accentColor()
-  val badgeBgColor = state.tone.badgeContainerColor()
-  val amountFontSp =
-    when {
-      !state.hasLiveAmount -> 14f
-      state.amountText.length >= 10 -> 21f
-      state.amountText.length >= 8 -> 25f
-      else -> 29f
-    }
-
   RemoteColumn(
     modifier = RemoteModifier.fillMaxSize().clickable(openApp),
     horizontalAlignment = RemoteAlignment.CenterHorizontally,
     verticalArrangement = RemoteArrangement.SpaceBetween,
   ) {
-    // Top participant eyebrow with circular initials badge
     RemoteRow(
       verticalAlignment = RemoteAlignment.CenterVertically,
       horizontalArrangement = RemoteArrangement.spacedBy(5.rdp),
     ) {
-      RemoteBox(
-        modifier =
-          RemoteModifier.size(18.rdp)
-            .clip(RemoteCircleShape)
-            .background(badgeBgColor.rc, RemoteCircleShape)
-            .border(0.75f.rdp, accentColor.rc, RemoteCircleShape),
-        contentAlignment = RemoteAlignment.Center,
-      ) {
-        RemoteText(
-          text = state.initials.rs,
-          color = accentColor.rc,
-          fontSize = 8.rsp,
-          fontWeight = RemoteFontWeight.Bold,
-          maxLines = 1,
-        )
-      }
-      RemoteText(
-        text = state.headerLabel.rs,
-        color = WidgetHeaderText.rc,
-        fontSize = 10.rsp,
+      InitialsBadge(
+        initials = state.initials,
+        accent = state.tone.accent,
+        container = state.tone.badgeContainer,
+        sizeDp = 18f,
+        fontSp = 8f,
+      )
+      SingleLineText(
+        text = state.headerLabel,
+        color = WidgetColors.HeaderText,
+        fontSizeSp = 10f,
         fontWeight = RemoteFontWeight.SemiBold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
       )
     }
+    BalanceHeroReadout(state = state, baseAmountSp = 29f, detailSp = 10.5f)
+    ActionPillButton(
+      label = state.actionLabel,
+      onClick = openApp,
+      heightDp = 26f,
+      fontSp = 10.5f,
+      leadingIcon = WearWidgetIcons.Handshake,
+      iconSizeDp = 12f,
+      padStartDp = 10f,
+      padEndDp = 12f,
+      spacingDp = 5f,
+    )
+  }
+}
 
-    // Center hero balance + detail caption
-    RemoteColumn(horizontalAlignment = RemoteAlignment.CenterHorizontally) {
-      RemoteText(
-        text = state.amountText.rs,
-        color = accentColor.rc,
-        fontSize = amountFontSp.rsp,
+@RemoteComposable
+@Composable
+private fun BalanceSmallContent(state: BalanceWidgetUiState, openApp: RemoteAction) {
+  RemoteRow(
+    modifier = RemoteModifier.fillMaxSize().clickable(openApp),
+    verticalAlignment = RemoteAlignment.CenterVertically,
+    horizontalArrangement = RemoteArrangement.spacedBy(8.rdp),
+  ) {
+    InitialsBadge(
+      initials = state.initials,
+      accent = state.tone.accent,
+      container = state.tone.badgeContainer,
+      sizeDp = 32f,
+      fontSp = 11f,
+    )
+    RemoteColumn(
+      modifier = RemoteModifier.weight(1f.rf),
+      verticalArrangement = RemoteArrangement.Center,
+    ) {
+      SingleLineText(
+        text = state.amountText,
+        color = state.tone.accent,
+        fontSizeSp = if (state.hasLiveAmount) 17.5f else 12f,
         fontWeight = RemoteFontWeight.Bold,
-        textAlign = RemoteTextAlign.Center,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
-        style =
-          if (state.hasLiveAmount) RemoteTextStyle(letterSpacing = (-0.5f).rsp)
-          else RemoteTextStyle.Default,
       )
-      RemoteText(
-        text = state.detailText.rs,
-        color = (if (state.isStale) WidgetAmber else WidgetTextSecondary).rc,
-        fontSize = 10.5f.rsp,
-        fontWeight = RemoteFontWeight.Normal,
-        textAlign = RemoteTextAlign.Center,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
-      )
-    }
-
-    // Compact action pill
-    RemoteRow(
-      modifier =
-        RemoteModifier.height(26.rdp)
-          .clip(RemoteRoundedCornerShape(50))
-          .background(WidgetSurface.rc, RemoteRoundedCornerShape(50))
-          .border(0.75f.rdp, WidgetBorder.rc, RemoteRoundedCornerShape(50))
-          .clickable(openApp)
-          .padding(start = 10.rdp, end = 12.rdp),
-      verticalAlignment = RemoteAlignment.CenterVertically,
-      horizontalArrangement = RemoteArrangement.spacedBy(5.rdp),
-    ) {
-      RemoteIcon(
-        imageVector = handshakeIcon,
-        contentDescription = null,
-        tint = WidgetTextPrimary.rc,
-        modifier = RemoteModifier.size(12.rdp),
-      )
-      RemoteText(
-        text = state.actionLabel.rs,
-        color = WidgetTextPrimary.rc,
-        fontSize = 10.5f.rsp,
-        fontWeight = RemoteFontWeight.SemiBold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
+      SingleLineText(
+        text = state.detailText,
+        color = if (state.isStale) WidgetColors.Amber else WidgetColors.TextSecondary,
+        fontSizeSp = 10f,
       )
     }
   }
@@ -769,56 +566,42 @@ private fun BalanceLargeContent(state: BalanceWidgetUiState, openApp: RemoteActi
 
 @RemoteComposable
 @Composable
-private fun BalanceSmallContent(state: BalanceWidgetUiState, openApp: RemoteAction) {
-  val accentColor = state.tone.accentColor()
-  val badgeBgColor = state.tone.badgeContainerColor()
-
-  RemoteRow(
-    modifier = RemoteModifier.fillMaxSize().clickable(openApp),
-    verticalAlignment = RemoteAlignment.CenterVertically,
-  ) {
-    RemoteBox(
-      modifier =
-        RemoteModifier.size(32.rdp)
-          .clip(RemoteCircleShape)
-          .background(badgeBgColor.rc, RemoteCircleShape)
-          .border(1.rdp, accentColor.rc, RemoteCircleShape),
-      contentAlignment = RemoteAlignment.Center,
-    ) {
-      RemoteText(
-        text = state.initials.rs,
-        color = accentColor.rc,
-        fontSize = 11.rsp,
-        fontWeight = RemoteFontWeight.Bold,
-        maxLines = 1,
-      )
+private fun BalanceHeroReadout(
+  state: BalanceWidgetUiState,
+  baseAmountSp: Float,
+  detailSp: Float,
+) {
+  val amountSp =
+    when {
+      !state.hasLiveAmount -> baseAmountSp * 0.48f
+      state.amountText.length >= 10 -> baseAmountSp * 0.70f
+      state.amountText.length >= 8 -> baseAmountSp * 0.84f
+      else -> baseAmountSp
     }
-
-    RemoteBox(modifier = RemoteModifier.size(8.rdp))
-
-    RemoteColumn(
-      modifier = RemoteModifier.weight(1f.rf),
-      verticalArrangement = RemoteArrangement.Center,
-    ) {
-      RemoteText(
-        text = state.amountText.rs,
-        color = accentColor.rc,
-        fontSize = (if (state.hasLiveAmount) 17.5f else 12f).rsp,
-        fontWeight = RemoteFontWeight.Bold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
-      )
-      RemoteText(
-        text = state.detailText.rs,
-        color = (if (state.isStale) WidgetAmber else WidgetTextSecondary).rc,
-        fontSize = 10.rsp,
-        fontWeight = RemoteFontWeight.Normal,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
-      )
-    }
+  RemoteColumn(horizontalAlignment = RemoteAlignment.CenterHorizontally) {
+    RemoteText(
+      text = state.amountText.rs,
+      color = state.tone.accent.rc,
+      fontSize = amountSp.rsp,
+      fontWeight = RemoteFontWeight.Bold,
+      textAlign = RemoteTextAlign.Center,
+      overflow = RemoteTextOverflow.Ellipsis,
+      maxLines = if (state.hasLiveAmount) 1 else 2,
+      style =
+        if (state.hasLiveAmount) RemoteTextStyle(letterSpacing = (-0.5f).rsp)
+        else RemoteTextStyle.Default,
+    )
+    SingleLineText(
+      text = state.detailText,
+      color = if (state.isStale) WidgetColors.Amber else WidgetColors.TextSecondary,
+      fontSizeSp = detailSp,
+      textAlign = RemoteTextAlign.Center,
+      modifier = RemoteModifier.padding(top = 1.rdp),
+    )
   }
 }
+
+// --- Recent expenses widget layouts ---
 
 @RemoteComposable
 @Composable
@@ -829,38 +612,19 @@ private fun RecentExpensesFullRoundContent(
   density: Float,
   openApp: RemoteAction,
 ) {
-  val receiptIcon = remember { createReceiptVector() }
-  val swapIcon = remember { createSwapVector() }
-  val arrowIcon = remember { createArrowForwardVector() }
-
-  val diameterDp = min(widthDp, heightDp)
-  val scale = diameterDp / 227f
-  val centerXPx = (widthDp * density) / 2f
-  val centerYPx = (heightDp * density) / 2f
-  val radiusPx = (diameterDp * density) / 2f
-  val headerRadiusPx = radiusPx - (22f * scale * density)
-
+  val scale = min(widthDp, heightDp) / 227f
   RemoteBox(modifier = RemoteModifier.fillMaxSize().clickable(openApp)) {
-    // Curved header along top bezel (constant pixel floats for DrawTextOnCircle).
-    RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
-      val headerPaint = RemotePaint {
-        textSize = (10.5f * scale * density).rf
-        style = RemotePaintingStyle.Fill
-        color = WidgetHeaderText.rc
-        typeface = RemoteTypeface.Named("sans-serif", weight = 500)
-      }
-      drawTextOnCircle(
-        text = state.headerLabel.rs,
-        center = RemoteOffset(centerXPx.rf, centerYPx.rf),
-        radius = headerRadiusPx.rf,
-        startAngle = 270f.rf,
-        warpRadiusOffset = 0f.rf,
-        paint = headerPaint,
-        alignment = RemoteDrawScope.CircularAlignment.Center,
-        placement = RemoteDrawScope.CircularPlacement.Outside,
-      )
-    }
-
+    CurvedHeaderCanvas(
+      text = state.headerLabel,
+      widthDp = widthDp,
+      heightDp = heightDp,
+      density = density,
+      insetDp = 22f * scale,
+      textSp = 10.5f * scale,
+      textWeight = 500,
+      textColor = WidgetColors.HeaderText,
+      startAngle = 270f,
+    )
     RemoteColumn(
       modifier =
         RemoteModifier.fillMaxSize()
@@ -874,30 +638,12 @@ private fun RecentExpensesFullRoundContent(
       verticalArrangement = RemoteArrangement.SpaceBetween,
     ) {
       if (state.rows.isEmpty()) {
-        RemoteColumn(
+        EmptyExpensesBlock(
+          groupName = state.groupName,
+          message = state.statusMessage.orEmpty(),
+          centered = true,
           modifier = RemoteModifier.fillMaxWidth().padding(top = (18f * scale).rdp),
-          horizontalAlignment = RemoteAlignment.CenterHorizontally,
-          verticalArrangement = RemoteArrangement.spacedBy(4.rdp),
-        ) {
-          RemoteText(
-            text = state.groupName.rs,
-            color = WidgetTextPrimary.rc,
-            fontSize = (14f * scale).rsp,
-            fontWeight = RemoteFontWeight.SemiBold,
-            textAlign = RemoteTextAlign.Center,
-            overflow = RemoteTextOverflow.Ellipsis,
-            maxLines = 1,
-          )
-          RemoteText(
-            text = (state.statusMessage ?: "").rs,
-            color = WidgetTextSecondary.rc,
-            fontSize = (11.5f * scale).rsp,
-            fontWeight = RemoteFontWeight.Normal,
-            textAlign = RemoteTextAlign.Center,
-            overflow = RemoteTextOverflow.Ellipsis,
-            maxLines = 2,
-          )
-        }
+        )
       } else {
         RemoteColumn(
           modifier = RemoteModifier.fillMaxWidth(),
@@ -906,57 +652,38 @@ private fun RecentExpensesFullRoundContent(
           state.rows.take(2).forEach { row ->
             ExpensePillRow(
               row = row,
-              iconVector = if (row.isReimbursement) swapIcon else receiptIcon,
+              onClick = openApp,
               rowHeightDp = 48f * scale,
               badgeSizeDp = 34f * scale,
               iconSizeDp = 17f * scale,
               titleSp = 12.5f * scale,
               subtitleSp = 10.5f * scale,
               amountSp = 12f * scale,
-              onClick = openApp,
             )
           }
           if (state.staleBanner != null) {
-            RemoteText(
-              text = state.staleBanner.rs,
-              color = WidgetAmber.rc,
-              fontSize = (9.5f * scale).rsp,
+            SingleLineText(
+              text = state.staleBanner,
+              color = WidgetColors.Amber,
+              fontSizeSp = 9.5f * scale,
               fontWeight = RemoteFontWeight.Medium,
               textAlign = RemoteTextAlign.Center,
-              overflow = RemoteTextOverflow.Ellipsis,
-              maxLines = 1,
               modifier = RemoteModifier.fillMaxWidth(),
             )
           }
         }
       }
-
-      RemoteRow(
-        modifier =
-          RemoteModifier.height((35f * scale).rdp)
-            .clip(RemoteRoundedCornerShape(50))
-            .background(WidgetSurface.rc, RemoteRoundedCornerShape(50))
-            .border(0.75f.rdp, WidgetBorder.rc, RemoteRoundedCornerShape(50))
-            .clickable(openApp)
-            .padding(start = (15f * scale).rdp, end = (12f * scale).rdp),
-        verticalAlignment = RemoteAlignment.CenterVertically,
-        horizontalArrangement = RemoteArrangement.spacedBy((6f * scale).rdp),
-      ) {
-        RemoteText(
-          text = state.fullActionLabel.rs,
-          color = WidgetTextPrimary.rc,
-          fontSize = (11.5f * scale).rsp,
-          fontWeight = RemoteFontWeight.Medium,
-          overflow = RemoteTextOverflow.Ellipsis,
-          maxLines = 1,
-        )
-        RemoteIcon(
-          imageVector = arrowIcon,
-          contentDescription = null,
-          tint = WidgetTextPrimary.rc,
-          modifier = RemoteModifier.size((13f * scale).rdp),
-        )
-      }
+      ActionPillButton(
+        label = state.fullActionLabel,
+        onClick = openApp,
+        heightDp = 35f * scale,
+        fontSp = 11.5f * scale,
+        trailingIcon = WearWidgetIcons.ArrowForward,
+        iconSizeDp = 13f * scale,
+        padStartDp = 15f * scale,
+        padEndDp = 12f * scale,
+        spacingDp = 6f * scale,
+      )
     }
   }
 }
@@ -965,92 +692,62 @@ private fun RecentExpensesFullRoundContent(
 @Composable
 private fun RecentExpensesLargeContent(
   state: RecentExpensesWidgetUiState,
-  isTallCard: Boolean,
-  isNarrowCard: Boolean,
+  isTall: Boolean,
+  isNarrow: Boolean,
   openApp: RemoteAction,
 ) {
-  val receiptIcon = remember { createReceiptVector() }
-  val swapIcon = remember { createSwapVector() }
-  val rowHeight = if (isTallCard) 42f else 38f
-  val badgeSize =
-    when {
-      isNarrowCard -> 24f
-      isTallCard -> 28f
-      else -> 26f
-    }
-
   RemoteColumn(
     modifier = RemoteModifier.fillMaxSize().clickable(openApp),
     horizontalAlignment = RemoteAlignment.CenterHorizontally,
     verticalArrangement = RemoteArrangement.SpaceBetween,
   ) {
-    // Eyebrow header + subtle stale dot if outdated
     RemoteRow(
       modifier = RemoteModifier.fillMaxWidth().padding(horizontal = 4.rdp),
       verticalAlignment = RemoteAlignment.CenterVertically,
       horizontalArrangement = RemoteArrangement.SpaceBetween,
     ) {
-      RemoteText(
-        text = state.headerLabel.rs,
-        color = WidgetMint.rc,
-        fontSize = 9.5f.rsp,
+      SingleLineText(
+        text = state.headerLabel,
+        color = WidgetColors.Mint,
+        fontSizeSp = 9.5f,
         fontWeight = RemoteFontWeight.SemiBold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
       )
       if (state.staleBanner != null) {
         RemoteBox(
           modifier =
             RemoteModifier.size(6.rdp)
               .clip(RemoteCircleShape)
-              .background(WidgetAmber.rc, RemoteCircleShape)
+              .background(WidgetColors.Amber.rc, RemoteCircleShape)
         )
       }
     }
 
     if (state.rows.isEmpty()) {
-      RemoteColumn(
+      EmptyExpensesBlock(
+        groupName = state.groupName,
+        message = state.statusMessage.orEmpty(),
+        centered = false,
         modifier = RemoteModifier.fillMaxWidth().padding(horizontal = 4.rdp),
-        horizontalAlignment = RemoteAlignment.Start,
-        verticalArrangement = RemoteArrangement.spacedBy(2.rdp),
-      ) {
-        RemoteText(
-          text = state.groupName.rs,
-          color = WidgetTextPrimary.rc,
-          fontSize = 13.rsp,
-          fontWeight = RemoteFontWeight.SemiBold,
-          overflow = RemoteTextOverflow.Ellipsis,
-          maxLines = 1,
-        )
-        RemoteText(
-          text = (state.statusMessage ?: "").rs,
-          color = WidgetTextSecondary.rc,
-          fontSize = 11.rsp,
-          fontWeight = RemoteFontWeight.Normal,
-          overflow = RemoteTextOverflow.Ellipsis,
-          maxLines = 2,
-        )
-      }
+      )
       RemoteBox(modifier = RemoteModifier.size(4.rdp))
     } else {
       RemoteColumn(
         modifier = RemoteModifier.fillMaxWidth(),
-        verticalArrangement = RemoteArrangement.spacedBy((if (isTallCard) 6f else 5f).rdp),
+        verticalArrangement = RemoteArrangement.spacedBy((if (isTall) 6f else 5f).rdp),
       ) {
         state.rows.take(2).forEach { row ->
           ExpensePillRow(
             row = row,
-            iconVector = if (row.isReimbursement) swapIcon else receiptIcon,
-            rowHeightDp = rowHeight,
-            badgeSizeDp = badgeSize,
-            iconSizeDp = if (isNarrowCard) 12.5f else 14f,
-            titleSp = if (isNarrowCard) 10.5f else 11.5f,
-            subtitleSp = if (isNarrowCard) 9f else 9.5f,
-            amountSp = if (isNarrowCard) 10.2f else 11f,
-            horizontalPadStartDp = if (isNarrowCard) 5f else 6f,
-            horizontalPadEndDp = if (isNarrowCard) 8f else 11f,
-            gapDp = if (isNarrowCard) 5f else 7f,
             onClick = openApp,
+            rowHeightDp = if (isTall) 42f else 38f,
+            badgeSizeDp = if (isNarrow) 24f else if (isTall) 28f else 26f,
+            iconSizeDp = if (isNarrow) 12.5f else 14f,
+            titleSp = if (isNarrow) 10.5f else 11.5f,
+            subtitleSp = if (isNarrow) 9f else 9.5f,
+            amountSp = if (isNarrow) 10.2f else 11f,
+            padStartDp = if (isNarrow) 5f else 6f,
+            padEndDp = if (isNarrow) 8f else 11f,
+            gapDp = if (isNarrow) 5f else 7f,
           )
         }
       }
@@ -1061,327 +758,343 @@ private fun RecentExpensesLargeContent(
 @RemoteComposable
 @Composable
 private fun RecentExpensesSmallContent(state: RecentExpensesWidgetUiState, openApp: RemoteAction) {
-  val receiptIcon = remember { createReceiptVector() }
-  val swapIcon = remember { createSwapVector() }
   val topRow = state.rows.firstOrNull()
-
   if (topRow == null) {
     RemoteColumn(
       modifier = RemoteModifier.fillMaxSize().clickable(openApp),
       verticalArrangement = RemoteArrangement.Center,
-      horizontalAlignment = RemoteAlignment.Start,
     ) {
-      RemoteText(
-        text = state.headerLabel.rs,
-        color = WidgetMint.rc,
-        fontSize = 9.5f.rsp,
+      SingleLineText(
+        text = state.headerLabel,
+        color = WidgetColors.Mint,
+        fontSizeSp = 9.5f,
         fontWeight = RemoteFontWeight.SemiBold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
       )
-      RemoteText(
-        text = (state.statusMessage ?: state.groupName).rs,
-        color = WidgetTextPrimary.rc,
-        fontSize = 11.5f.rsp,
+      SingleLineText(
+        text = state.statusMessage ?: state.groupName,
+        color = WidgetColors.TextPrimary,
+        fontSizeSp = 11.5f,
         fontWeight = RemoteFontWeight.Medium,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
       )
     }
     return
   }
 
-  val accent = if (topRow.isPositiveHighlight) WidgetMint else WidgetCoral
-  val badgeBg = if (topRow.isPositiveHighlight) WidgetMintContainer else WidgetCoralContainer
-
+  val accent = if (topRow.isPositiveHighlight) WidgetColors.Mint else WidgetColors.Coral
+  val badgeBg =
+    if (topRow.isPositiveHighlight) WidgetColors.MintContainer else WidgetColors.CoralContainer
   RemoteRow(
     modifier = RemoteModifier.fillMaxSize().clickable(openApp),
     verticalAlignment = RemoteAlignment.CenterVertically,
   ) {
-    RemoteBox(
-      modifier =
-        RemoteModifier.size(30.rdp)
-          .clip(RemoteCircleShape)
-          .background(badgeBg.rc, RemoteCircleShape),
-      contentAlignment = RemoteAlignment.Center,
-    ) {
-      RemoteIcon(
-        imageVector = if (topRow.isReimbursement) swapIcon else receiptIcon,
-        contentDescription = null,
-        tint = accent.rc,
-        modifier = RemoteModifier.size(15.rdp),
-      )
-    }
-
+    ExpenseIconBadge(topRow.isReimbursement, accent, badgeBg, sizeDp = 30f, iconSizeDp = 15f)
     RemoteBox(modifier = RemoteModifier.size(7.rdp))
-
     RemoteColumn(
       modifier = RemoteModifier.weight(1f.rf),
       verticalArrangement = RemoteArrangement.Center,
     ) {
-      RemoteText(
-        text = topRow.title.rs,
-        color = WidgetTextPrimary.rc,
-        fontSize = 12.rsp,
+      SingleLineText(
+        topRow.title,
+        WidgetColors.TextPrimary,
+        12f,
         fontWeight = RemoteFontWeight.SemiBold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
       )
-      RemoteText(
-        text = topRow.subtitle.rs,
-        color = (if (state.staleBanner != null) WidgetAmber else WidgetTextSecondary).rc,
-        fontSize = 9.5f.rsp,
-        fontWeight = RemoteFontWeight.Normal,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
+      SingleLineText(
+        text = topRow.subtitle,
+        color = if (state.staleBanner != null) WidgetColors.Amber else WidgetColors.TextSecondary,
+        fontSizeSp = 9.5f,
       )
     }
-
     RemoteBox(modifier = RemoteModifier.size(4.rdp))
-
-    RemoteText(
-      text = topRow.amountText.rs,
-      color = accent.rc,
-      fontSize = 11.5f.rsp,
-      fontWeight = RemoteFontWeight.SemiBold,
-      maxLines = 1,
-    )
+    SingleLineText(topRow.amountText, accent, 11.5f, fontWeight = RemoteFontWeight.SemiBold)
   }
 }
+
+// --- Shared Remote Compose Material 3 building blocks ---
 
 @RemoteComposable
 @Composable
 private fun ExpensePillRow(
   row: ExpenseRowUiModel,
-  iconVector: RemoteImageVector,
+  onClick: RemoteAction,
   rowHeightDp: Float,
   badgeSizeDp: Float,
   iconSizeDp: Float,
   titleSp: Float,
   subtitleSp: Float,
   amountSp: Float,
-  onClick: RemoteAction,
-  horizontalPadStartDp: Float = 6f,
-  horizontalPadEndDp: Float = 11f,
+  padStartDp: Float = 6f,
+  padEndDp: Float = 11f,
   gapDp: Float = 7f,
 ) {
-  val accent = if (row.isPositiveHighlight) WidgetMint else WidgetCoral
-  val badgeBg = if (row.isPositiveHighlight) WidgetMintContainer else WidgetCoralContainer
-
-  RemoteRow(
-    modifier =
-      RemoteModifier.fillMaxWidth()
-        .height(rowHeightDp.rdp)
-        .clip(RemoteRoundedCornerShape(50))
-        .background(WidgetRowSurface.rc, RemoteRoundedCornerShape(50))
-        .border(0.75f.rdp, WidgetRowBorder.rc, RemoteRoundedCornerShape(50))
-        .clickable(onClick)
-        .padding(start = horizontalPadStartDp.rdp, end = horizontalPadEndDp.rdp),
-    verticalAlignment = RemoteAlignment.CenterVertically,
+  val accent = if (row.isPositiveHighlight) WidgetColors.Mint else WidgetColors.Coral
+  val badgeBg =
+    if (row.isPositiveHighlight) WidgetColors.MintContainer else WidgetColors.CoralContainer
+  RemoteButton(
+    onClick = onClick,
+    modifier = RemoteModifier.fillMaxWidth().height(rowHeightDp.rdp),
+    shape = RemoteRoundedCornerShape(50),
+    colors =
+      RemoteButtonDefaults.filledTonalButtonColors(
+        containerColor = WidgetColors.RowSurface.rc,
+        contentColor = WidgetColors.TextPrimary.rc,
+      ),
+    border = RemoteBorderStroke(0.75f.rdp, WidgetColors.RowBorder.rc),
+    contentPadding =
+      RemotePaddingValues(start = padStartDp.rdp, top = 0.rdp, end = padEndDp.rdp, bottom = 0.rdp),
   ) {
-    RemoteBox(
-      modifier =
-        RemoteModifier.size(badgeSizeDp.rdp)
-          .clip(RemoteCircleShape)
-          .background(badgeBg.rc, RemoteCircleShape),
-      contentAlignment = RemoteAlignment.Center,
-    ) {
-      RemoteIcon(
-        imageVector = iconVector,
-        contentDescription = null,
-        tint = accent.rc,
-        modifier = RemoteModifier.size(iconSizeDp.rdp),
-      )
-    }
-
+    ExpenseIconBadge(row.isReimbursement, accent, badgeBg, badgeSizeDp, iconSizeDp)
     RemoteBox(modifier = RemoteModifier.size(gapDp.rdp))
-
     RemoteColumn(
       modifier = RemoteModifier.weight(1f.rf),
       verticalArrangement = RemoteArrangement.Center,
     ) {
-      RemoteText(
-        text = row.title.rs,
-        color = WidgetTextPrimary.rc,
-        fontSize = titleSp.rsp,
+      SingleLineText(
+        row.title,
+        WidgetColors.TextPrimary,
+        titleSp,
         fontWeight = RemoteFontWeight.SemiBold,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
       )
-      RemoteText(
-        text = row.subtitle.rs,
-        color = WidgetTextSecondary.rc,
-        fontSize = subtitleSp.rsp,
-        fontWeight = RemoteFontWeight.Normal,
-        overflow = RemoteTextOverflow.Ellipsis,
-        maxLines = 1,
+      SingleLineText(row.subtitle, WidgetColors.TextSecondary, subtitleSp)
+    }
+    RemoteBox(modifier = RemoteModifier.size(4.rdp))
+    SingleLineText(row.amountText, accent, amountSp, fontWeight = RemoteFontWeight.SemiBold)
+  }
+}
+
+@RemoteComposable
+@Composable
+private fun ActionPillButton(
+  label: String,
+  onClick: RemoteAction,
+  heightDp: Float,
+  fontSp: Float,
+  leadingIcon: RemoteImageVector? = null,
+  trailingIcon: RemoteImageVector? = null,
+  iconSizeDp: Float = 14f,
+  padStartDp: Float = 14f,
+  padEndDp: Float = 16f,
+  spacingDp: Float = 7f,
+) {
+  RemoteButton(
+    onClick = onClick,
+    modifier = RemoteModifier.height(heightDp.rdp),
+    shape = RemoteRoundedCornerShape(50),
+    colors =
+      RemoteButtonDefaults.filledTonalButtonColors(
+        containerColor = WidgetColors.Surface.rc,
+        contentColor = WidgetColors.TextPrimary.rc,
+      ),
+    border = RemoteBorderStroke(0.75f.rdp, WidgetColors.Border.rc),
+    contentPadding =
+      RemotePaddingValues(start = padStartDp.rdp, top = 0.rdp, end = padEndDp.rdp, bottom = 0.rdp),
+  ) {
+    if (leadingIcon != null) {
+      RemoteIcon(
+        imageVector = leadingIcon,
+        contentDescription = null,
+        tint = WidgetColors.TextPrimary.rc,
+        modifier = RemoteModifier.size(iconSizeDp.rdp),
+      )
+      RemoteBox(modifier = RemoteModifier.size(spacingDp.rdp))
+    }
+    SingleLineText(label, WidgetColors.TextPrimary, fontSp, fontWeight = RemoteFontWeight.SemiBold)
+    if (trailingIcon != null) {
+      RemoteBox(modifier = RemoteModifier.size(spacingDp.rdp))
+      RemoteIcon(
+        imageVector = trailingIcon,
+        contentDescription = null,
+        tint = WidgetColors.TextPrimary.rc,
+        modifier = RemoteModifier.size(iconSizeDp.rdp),
       )
     }
+  }
+}
 
-    RemoteBox(modifier = RemoteModifier.size(4.rdp))
+@RemoteComposable
+@Composable
+private fun InitialsBadge(
+  initials: String,
+  accent: Color,
+  container: Color,
+  sizeDp: Float,
+  fontSp: Float,
+) {
+  RemoteBox(
+    modifier =
+      RemoteModifier.size(sizeDp.rdp)
+        .clip(RemoteCircleShape)
+        .background(container.rc, RemoteCircleShape)
+        .border(0.75f.rdp, accent.rc, RemoteCircleShape),
+    contentAlignment = RemoteAlignment.Center,
+  ) {
+    SingleLineText(initials, accent, fontSp, fontWeight = RemoteFontWeight.Bold)
+  }
+}
 
-    RemoteText(
-      text = row.amountText.rs,
-      color = accent.rc,
-      fontSize = amountSp.rsp,
-      fontWeight = RemoteFontWeight.SemiBold,
-      maxLines = 1,
+@RemoteComposable
+@Composable
+private fun ExpenseIconBadge(
+  isReimbursement: Boolean,
+  accent: Color,
+  container: Color,
+  sizeDp: Float,
+  iconSizeDp: Float,
+) {
+  RemoteBox(
+    modifier =
+      RemoteModifier.size(sizeDp.rdp)
+        .clip(RemoteCircleShape)
+        .background(container.rc, RemoteCircleShape),
+    contentAlignment = RemoteAlignment.Center,
+  ) {
+    RemoteIcon(
+      imageVector = if (isReimbursement) WearWidgetIcons.Swap else WearWidgetIcons.Receipt,
+      contentDescription = null,
+      tint = accent.rc,
+      modifier = RemoteModifier.size(iconSizeDp.rdp),
     )
   }
 }
 
-private fun createHandshakeVector(): RemoteImageVector =
-  RemoteImageVector.Builder(
-      name = "Handshake",
-      defaultWidth = 24.rdp,
-      defaultHeight = 24.rdp,
-      viewportWidth = 24f.rf,
-      viewportHeight = 24f.rf,
-      tintColor = RemoteColor.White,
+@RemoteComposable
+@Composable
+private fun EmptyExpensesBlock(
+  groupName: String,
+  message: String,
+  centered: Boolean,
+  modifier: RemoteModifier = RemoteModifier,
+) {
+  val align = if (centered) RemoteAlignment.CenterHorizontally else RemoteAlignment.Start
+  val textAlign = if (centered) RemoteTextAlign.Center else RemoteTextAlign.Start
+  RemoteColumn(
+    modifier = modifier,
+    horizontalAlignment = align,
+    verticalArrangement = RemoteArrangement.spacedBy(3.rdp),
+  ) {
+    SingleLineText(
+      groupName,
+      WidgetColors.TextPrimary,
+      13f,
+      fontWeight = RemoteFontWeight.SemiBold,
+      textAlign = textAlign,
     )
-    .path(
-      fill = null,
-      stroke = RemoteBrush.solidColor(RemoteColor.White),
-      strokeLineWidth = 1.75f.rf,
-      strokeLineCap = RemoteStrokeCap.Round,
-      strokeLineJoin = RemoteStrokeJoin.Round,
-    ) {
-      moveTo(2.5f.rf, 10.5f.rf)
-      lineTo(6.2f.rf, 7.2f.rf)
-      lineTo(9.8f.rf, 7.2f.rf)
-      moveTo(21.5f.rf, 10.5f.rf)
-      lineTo(17.8f.rf, 7.2f.rf)
-      lineTo(13.8f.rf, 7.2f.rf)
-      lineTo(10.2f.rf, 10.4f.rf)
-      quadTo(9.2f.rf, 11.4f.rf, 10.4f.rf, 12.3f.rf)
-      quadTo(11.3f.rf, 12.9f.rf, 12.4f.rf, 11.9f.rf)
-      lineTo(14.5f.rf, 10.0f.rf)
-      moveTo(14.5f.rf, 10.0f.rf)
-      lineTo(18.0f.rf, 13.5f.rf)
-      quadTo(18.8f.rf, 14.3f.rf, 17.8f.rf, 15.2f.rf)
-      quadTo(16.9f.rf, 15.9f.rf, 16.0f.rf, 15.1f.rf)
-      lineTo(14.3f.rf, 13.5f.rf)
-      moveTo(16.0f.rf, 15.1f.rf)
-      quadTo(16.6f.rf, 16.1f.rf, 15.7f.rf, 16.9f.rf)
-      quadTo(14.8f.rf, 17.6f.rf, 13.9f.rf, 16.8f.rf)
-      lineTo(12.2f.rf, 15.2f.rf)
-      moveTo(13.9f.rf, 16.8f.rf)
-      quadTo(14.2f.rf, 17.8f.rf, 13.2f.rf, 18.4f.rf)
-      quadTo(12.2f.rf, 18.9f.rf, 11.3f.rf, 18.1f.rf)
-      lineTo(6.2f.rf, 13.6f.rf)
-      lineTo(2.5f.rf, 10.5f.rf)
-      moveTo(21.5f.rf, 10.5f.rf)
-      lineTo(18.0f.rf, 13.5f.rf)
-    }
-    .build()
+    RemoteText(
+      text = message.rs,
+      color = WidgetColors.TextSecondary.rc,
+      fontSize = 11.rsp,
+      textAlign = textAlign,
+      overflow = RemoteTextOverflow.Ellipsis,
+      maxLines = 2,
+    )
+  }
+}
 
-private fun createReceiptVector(): RemoteImageVector =
-  RemoteImageVector.Builder(
-      name = "Receipt",
-      defaultWidth = 24.rdp,
-      defaultHeight = 24.rdp,
-      viewportWidth = 24f.rf,
-      viewportHeight = 24f.rf,
-      tintColor = RemoteColor.White,
-    )
-    .path(
-      fill = null,
-      stroke = RemoteBrush.solidColor(RemoteColor.White),
-      strokeLineWidth = 1.9f.rf,
-      strokeLineCap = RemoteStrokeCap.Round,
-      strokeLineJoin = RemoteStrokeJoin.Round,
-    ) {
-      moveTo(6f.rf, 3.5f.rf)
-      lineTo(18f.rf, 3.5f.rf)
-      lineTo(18f.rf, 20.5f.rf)
-      lineTo(15.5f.rf, 18.5f.rf)
-      lineTo(13.5f.rf, 20.5f.rf)
-      lineTo(12f.rf, 18.5f.rf)
-      lineTo(10.5f.rf, 20.5f.rf)
-      lineTo(8.5f.rf, 18.5f.rf)
-      lineTo(6f.rf, 20.5f.rf)
-      close()
-      moveTo(9f.rf, 8.5f.rf)
-      lineTo(15f.rf, 8.5f.rf)
-      moveTo(9f.rf, 12.5f.rf)
-      lineTo(13.5f.rf, 12.5f.rf)
-    }
-    .build()
+@RemoteComposable
+@Composable
+private fun SingleLineText(
+  text: String,
+  color: Color,
+  fontSizeSp: Float,
+  modifier: RemoteModifier = RemoteModifier,
+  fontWeight: RemoteFontWeight = RemoteFontWeight.Normal,
+  textAlign: RemoteTextAlign? = null,
+) {
+  RemoteText(
+    text = text.rs,
+    color = color.rc,
+    fontSize = fontSizeSp.rsp,
+    fontWeight = fontWeight,
+    textAlign = textAlign,
+    overflow = RemoteTextOverflow.Ellipsis,
+    maxLines = 1,
+    modifier = modifier,
+  )
+}
 
-private fun createSwapVector(): RemoteImageVector =
-  RemoteImageVector.Builder(
-      name = "Swap",
-      defaultWidth = 24.rdp,
-      defaultHeight = 24.rdp,
-      viewportWidth = 24f.rf,
-      viewportHeight = 24f.rf,
-      tintColor = RemoteColor.White,
-    )
-    .path(
-      fill = null,
-      stroke = RemoteBrush.solidColor(RemoteColor.White),
-      strokeLineWidth = 2f.rf,
-      strokeLineCap = RemoteStrokeCap.Round,
-      strokeLineJoin = RemoteStrokeJoin.Round,
-    ) {
-      moveTo(5f.rf, 9f.rf)
-      lineTo(19f.rf, 9f.rf)
-      moveTo(15f.rf, 5f.rf)
-      lineTo(19f.rf, 9f.rf)
-      lineTo(15f.rf, 13f.rf)
-      moveTo(19f.rf, 15f.rf)
-      lineTo(5f.rf, 15f.rf)
-      moveTo(9f.rf, 11f.rf)
-      lineTo(5f.rf, 15f.rf)
-      lineTo(9f.rf, 19f.rf)
-    }
-    .build()
+/**
+ * Draws curved header text along the top watch bezel. Remote Material 3 only ships
+ * [androidx.wear.compose.remote.material3.RemoteTimeText] and not a general curved text composable,
+ * and `DrawTextOnCircle.updateVariables()` does not resolve variable IDs on the player, so constant
+ * pixel floats derived from [widthDp]/[heightDp]/[density] are used here.
+ */
+@RemoteComposable
+@Composable
+private fun CurvedHeaderCanvas(
+  text: String,
+  widthDp: Float,
+  heightDp: Float,
+  density: Float,
+  insetDp: Float,
+  textSp: Float,
+  textWeight: Int,
+  textColor: Color,
+  startAngle: Float,
+  leadingBadgeInitials: String? = null,
+  leadingBadgeAccent: Color = WidgetColors.Mint,
+  leadingBadgeContainer: Color = WidgetColors.MintContainer,
+) {
+  val scale = min(widthDp, heightDp) / 227f
+  val centerXPx = (widthDp * density) / 2f
+  val centerYPx = (heightDp * density) / 2f
+  val headerRadiusPx = (min(widthDp, heightDp) * density) / 2f - (insetDp * density)
 
-private fun createPlusVector(): RemoteImageVector =
-  RemoteImageVector.Builder(
-      name = "Add",
-      defaultWidth = 24.rdp,
-      defaultHeight = 24.rdp,
-      viewportWidth = 24f.rf,
-      viewportHeight = 24f.rf,
-      tintColor = RemoteColor.White,
-    )
-    .path(
-      fill = null,
-      stroke = RemoteBrush.solidColor(RemoteColor.White),
-      strokeLineWidth = 2.4f.rf,
-      strokeLineCap = RemoteStrokeCap.Round,
-    ) {
-      moveTo(12f.rf, 5.5f.rf)
-      lineTo(12f.rf, 18.5f.rf)
-      moveTo(5.5f.rf, 12f.rf)
-      lineTo(18.5f.rf, 12f.rf)
+  RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
+    if (leadingBadgeInitials != null) {
+      val badgeDiameterPx = 14f * scale * density
+      val badgeAngle = 253.5
+      val rad = badgeAngle * PI / 180.0
+      val badgeR = headerRadiusPx + 2f * scale * density
+      val bx = centerXPx + badgeR * cos(rad).toFloat()
+      val by = centerYPx + badgeR * sin(rad).toFloat()
+      drawCircle(
+        paint = RemotePaint { color = leadingBadgeAccent.rc },
+        radius = (badgeDiameterPx / 2f + 0.75f * scale * density).rf,
+        center = RemoteOffset(bx.rf, by.rf),
+      )
+      drawCircle(
+        paint = RemotePaint { color = leadingBadgeContainer.rc },
+        radius = (badgeDiameterPx / 2f).rf,
+        center = RemoteOffset(bx.rf, by.rf),
+      )
+      drawTextOnCircle(
+        text = leadingBadgeInitials.rs,
+        center = RemoteOffset(centerXPx.rf, centerYPx.rf),
+        radius = (headerRadiusPx - 1.1f * scale * density).rf,
+        startAngle = badgeAngle.toFloat().rf,
+        warpRadiusOffset = 0f.rf,
+        paint =
+          RemotePaint {
+            textSize = (6.6f * scale * density).rf
+            style = RemotePaintingStyle.Fill
+            color = leadingBadgeAccent.rc
+            typeface = RemoteTypeface.Named("sans-serif", weight = 700)
+          },
+        alignment = RemoteDrawScope.CircularAlignment.Center,
+        placement = RemoteDrawScope.CircularPlacement.Outside,
+      )
     }
-    .build()
+    drawTextOnCircle(
+      text = text.rs,
+      center = RemoteOffset(centerXPx.rf, centerYPx.rf),
+      radius =
+        (headerRadiusPx - if (leadingBadgeInitials != null) 1.5f * scale * density else 0f).rf,
+      startAngle = startAngle.rf,
+      warpRadiusOffset = 0f.rf,
+      paint =
+        RemotePaint {
+          textSize = (textSp * density).rf
+          style = RemotePaintingStyle.Fill
+          color = textColor.rc
+          typeface = RemoteTypeface.Named("sans-serif", weight = textWeight)
+        },
+      alignment = RemoteDrawScope.CircularAlignment.Center,
+      placement = RemoteDrawScope.CircularPlacement.Outside,
+    )
+  }
+}
 
-private fun createArrowForwardVector(): RemoteImageVector =
-  RemoteImageVector.Builder(
-      name = "ArrowForward",
-      defaultWidth = 24.rdp,
-      defaultHeight = 24.rdp,
-      viewportWidth = 24f.rf,
-      viewportHeight = 24f.rf,
-      tintColor = RemoteColor.White,
-    )
-    .path(
-      fill = null,
-      stroke = RemoteBrush.solidColor(RemoteColor.White),
-      strokeLineWidth = 2.1f.rf,
-      strokeLineCap = RemoteStrokeCap.Round,
-      strokeLineJoin = RemoteStrokeJoin.Round,
-    ) {
-      moveTo(5f.rf, 12f.rf)
-      lineTo(19f.rf, 12f.rf)
-      moveTo(13f.rf, 6f.rf)
-      lineTo(19f.rf, 12f.rf)
-      lineTo(13f.rf, 18f.rf)
-    }
-    .build()
+// --- Previews ---
 
 private val PreviewSampleSnapshot =
   WearSnapshot(
@@ -1430,56 +1143,41 @@ private val Preview45mmRoundParams =
     cornerRadiusDp = 113.5f,
   )
 
-@SuppressLint("RestrictedApi")
-private val PreviewTile400Params =
-  WearWidgetParams(
-    instanceId = WidgetInstanceId(namespace = "preview", id = 102),
-    containerType = ContainerInfo.CONTAINER_TYPE_LARGE,
-    widthDp = 200f,
-    heightDp = 200f,
-    horizontalPaddingDp = 0f,
-    verticalPaddingDp = 0f,
-    cornerRadiusDp = 100f,
-  )
+@Composable
+private fun RecentExpensesPreview(params: WearWidgetParams) {
+  val context = LocalContext.current
+  val doc =
+    remember(context, params) {
+      buildRecentExpensesDocument(context, params, PreviewSampleSnapshot)
+    }
+  WearWidgetPreview(document = doc, params = params)
+}
+
+@Composable
+private fun BalancePreview(params: WearWidgetParams) {
+  val context = LocalContext.current
+  val doc =
+    remember(context, params) { buildBalanceDocument(context, params, PreviewSampleSnapshot) }
+  WearWidgetPreview(document = doc, params = params)
+}
 
 @Preview(name = "Recent expenses • squircle", device = "spec:width=1000dp,height=1000dp,dpi=320")
 @Composable
 private fun RecentExpensesSquirclePreview(
   @PreviewParameter(SquircleAllWidgetPreviewParams::class) params: WearWidgetParams
-) {
-  val context = LocalContext.current
-  val document =
-    remember(context, params) {
-      buildRecentExpensesDocument(context, params, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = params)
-}
+) = RecentExpensesPreview(params)
 
 @Preview(name = "Recent expenses • round", device = "spec:width=1000dp,height=1000dp,dpi=320")
 @Composable
 private fun RecentExpensesRoundPreview(
   @PreviewParameter(RoundAllWidgetPreviewParams::class) params: WearWidgetParams
-) {
-  val context = LocalContext.current
-  val document =
-    remember(context, params) {
-      buildRecentExpensesDocument(context, params, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = params)
-}
+) = RecentExpensesPreview(params)
 
 @Preview(name = "Recent expenses • picker", device = "spec:width=1000dp,height=1000dp,dpi=320")
 @Composable
 private fun RecentExpensesPickerPreview(
   @PreviewParameter(RectangularAllWidgetPreviewParams::class) params: WearWidgetParams
-) {
-  val context = LocalContext.current
-  val document =
-    remember(context, params) {
-      buildRecentExpensesDocument(context, params, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = params)
-}
+) = RecentExpensesPreview(params)
 
 @Preview(
   name = "Recent expenses • 45mm full",
@@ -1487,62 +1185,25 @@ private fun RecentExpensesPickerPreview(
   backgroundColor = 0xFF000000,
 )
 @Composable
-private fun RecentExpensesFullRoundPreview() {
-  val context = LocalContext.current
-  val document =
-    remember(context) {
-      buildRecentExpensesDocument(context, Preview45mmRoundParams, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = Preview45mmRoundParams)
-}
-
-@Preview(
-  name = "Recent expenses • tile asset",
-  device = "spec:width=200dp,height=200dp,dpi=320",
-  backgroundColor = 0xFF000000,
-)
-@Composable
-private fun RecentExpensesTilePreviewAsset() {
-  val context = LocalContext.current
-  val document =
-    remember(context) {
-      buildRecentExpensesDocument(context, PreviewTile400Params, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = PreviewTile400Params)
-}
+private fun RecentExpensesFullRoundPreview() = RecentExpensesPreview(Preview45mmRoundParams)
 
 @Preview(name = "Balance • squircle", device = "spec:width=1000dp,height=1000dp,dpi=320")
 @Composable
 private fun BalanceSquirclePreview(
   @PreviewParameter(SquircleAllWidgetPreviewParams::class) params: WearWidgetParams
-) {
-  val context = LocalContext.current
-  val document =
-    remember(context, params) { buildBalanceDocument(context, params, PreviewSampleSnapshot) }
-  WearWidgetPreview(document = document, params = params)
-}
+) = BalancePreview(params)
 
 @Preview(name = "Balance • round", device = "spec:width=1000dp,height=1000dp,dpi=320")
 @Composable
 private fun BalanceRoundPreview(
   @PreviewParameter(RoundAllWidgetPreviewParams::class) params: WearWidgetParams
-) {
-  val context = LocalContext.current
-  val document =
-    remember(context, params) { buildBalanceDocument(context, params, PreviewSampleSnapshot) }
-  WearWidgetPreview(document = document, params = params)
-}
+) = BalancePreview(params)
 
 @Preview(name = "Balance • picker", device = "spec:width=1000dp,height=1000dp,dpi=320")
 @Composable
 private fun BalancePickerPreview(
   @PreviewParameter(RectangularAllWidgetPreviewParams::class) params: WearWidgetParams
-) {
-  val context = LocalContext.current
-  val document =
-    remember(context, params) { buildBalanceDocument(context, params, PreviewSampleSnapshot) }
-  WearWidgetPreview(document = document, params = params)
-}
+) = BalancePreview(params)
 
 @Preview(
   name = "Balance • 45mm full",
@@ -1550,26 +1211,4 @@ private fun BalancePickerPreview(
   backgroundColor = 0xFF000000,
 )
 @Composable
-private fun BalanceFullRoundPreview() {
-  val context = LocalContext.current
-  val document =
-    remember(context) {
-      buildBalanceDocument(context, Preview45mmRoundParams, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = Preview45mmRoundParams)
-}
-
-@Preview(
-  name = "Balance • tile asset",
-  device = "spec:width=200dp,height=200dp,dpi=320",
-  backgroundColor = 0xFF000000,
-)
-@Composable
-private fun BalanceTilePreviewAsset() {
-  val context = LocalContext.current
-  val document =
-    remember(context) {
-      buildBalanceDocument(context, PreviewTile400Params, PreviewSampleSnapshot)
-    }
-  WearWidgetPreview(document = document, params = PreviewTile400Params)
-}
+private fun BalanceFullRoundPreview() = BalancePreview(Preview45mmRoundParams)

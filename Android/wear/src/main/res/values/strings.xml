@@ -47,6 +47,5 @@
   <string name="widget_paid_by">Paid by %1$s</string>
   <string name="widget_reimbursement">Reimbursement</string>
   <string name="widget_open_spliit">Open Spliit</string>
-  <string name="widget_view_all">View all</string>
   <string name="widget_view_all_transactions">View all expenses</string>
 </resources>
