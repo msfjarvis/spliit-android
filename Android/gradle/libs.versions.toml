@@ -1,7 +1,7 @@
 [versions]
 aboutLibraries = "15.2.0"
 # Keep in sync with settings.gradle.kts.
-agp = "9.6.0-alpha09"
+agp = "9.7.0-alpha01"
 androidx-test = "1.7.0"
 annotation = "1.11.0"
 coil3 = "3.6.0"
