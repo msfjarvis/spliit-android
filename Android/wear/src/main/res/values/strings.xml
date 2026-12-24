@@ -19,10 +19,7 @@
   <string name="saved_sync_retry">Saved; sync will retry.</string>
   <string name="save_selection_failed">Could not save selection.</string>
   <string name="use_this_group">Use this group</string>
-  <string name="current_group_participant">Current: %1$s · %2$s</string>
   <string name="no_recent_expenses">No recent expenses.</string>
-  <string name="expense_summary">%1$s · %2$s · %3$s</string>
-  <string name="your_balance">Your balance: %1$s</string>
   <string name="sync_issue">Sync issue: %1$s</string>
   <string name="saved_data_out_of_date">Saved data may be out of date.</string>
   <string name="synced_from_spliit">Synced from Spliit.</string>
@@ -48,4 +45,7 @@
   <string name="widget_reimbursement">Reimbursement</string>
   <string name="widget_open_spliit">Open Spliit</string>
   <string name="widget_view_all_transactions">View all expenses</string>
+  <string name="wear_groups_header">Groups</string>
+  <string name="wear_active_group">Active</string>
+  <string name="wear_back_to_groups">Back</string>
 </resources>
