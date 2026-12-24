@@ -37,11 +37,16 @@
   <string name="setup_to_see_expenses">Configurez Spliit pour voir les dépenses</string>
   <string name="no_expenses_yet">Aucune dépense pour le moment</string>
   <string name="refresh_failed_saved_data">Échec de la synchronisation · données enregistrées affichées</string>
-  <string name="widget_expense_summary">%1$s · %2$s</string>
   <string name="open_spliit_to_sync">Ouvrez Spliit pour synchroniser</string>
   <string name="sync_issue_short">Problème de synchronisation · données obsolètes</string>
   <string name="choose_group_person">Choisissez un groupe et une personne</string>
   <string name="balance_is_owed">Une somme est due à %1$s</string>
   <string name="balance_owes">%1$s doit de l’argent</string>
   <string name="balance_settled">Le compte de %1$s est soldé</string>
+  <string name="widget_you_paid">Vous avez payé</string>
+  <string name="widget_paid_by">Payé par %1$s</string>
+  <string name="widget_reimbursement">Remboursement</string>
+  <string name="widget_open_spliit">Ouvrir Spliit</string>
+  <string name="widget_view_all">Tout voir</string>
+  <string name="widget_view_all_transactions">Voir les dépenses</string>
 </resources>

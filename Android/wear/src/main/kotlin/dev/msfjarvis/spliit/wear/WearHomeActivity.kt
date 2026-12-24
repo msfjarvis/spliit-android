@@ -207,8 +207,7 @@ class WearHomeActivity : ComponentActivity(), DataClient.OnDataChangedListener {
                       val choice = selected ?: return@launch
                       repository.saveSelection(loaded, choice)
                       val refreshed = repository.refresh() == RefreshOutcome.UPDATED
-                      RecentExpensesWidget().triggerUpdateAll(applicationContext)
-                      ParticipantBalanceWidget().triggerUpdateAll(applicationContext)
+                      WearWidgetUpdater.refreshAll(applicationContext)
                       message =
                         if (refreshed) getString(R.string.saved_synced)
                         else getString(R.string.saved_sync_retry)
@@ -274,8 +273,7 @@ class WearHomeActivity : ComponentActivity(), DataClient.OnDataChangedListener {
                       message =
                         if (refreshed) getString(R.string.synced_from_spliit)
                         else getString(R.string.sync_failed)
-                      RecentExpensesWidget().triggerUpdateAll(applicationContext)
-                      ParticipantBalanceWidget().triggerUpdateAll(applicationContext)
+                      WearWidgetUpdater.refreshAll(applicationContext)
                     } catch (cancelled: CancellationException) {
                       throw cancelled
                     } catch (_: Exception) {

@@ -422,8 +422,7 @@ internal class RefreshWearDataWorker(context: Context, params: WorkerParameters)
   CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
     val outcome = WearRepository(applicationContext).refresh()
-    RecentExpensesWidget().triggerUpdateAll(applicationContext)
-    ParticipantBalanceWidget().triggerUpdateAll(applicationContext)
+    WearWidgetUpdater.refreshAll(applicationContext)
     return if (outcome == RefreshOutcome.TRANSIENT_FAILURE) Result.retry() else Result.success()
   }
 }

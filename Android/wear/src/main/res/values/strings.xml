@@ -37,11 +37,16 @@
   <string name="setup_to_see_expenses">Set up Spliit to see expenses</string>
   <string name="no_expenses_yet">No expenses yet</string>
   <string name="refresh_failed_saved_data">Refresh failed · showing saved data</string>
-  <string name="widget_expense_summary">%1$s · %2$s</string>
   <string name="open_spliit_to_sync">Open Spliit to sync</string>
   <string name="sync_issue_short">Sync issue · data not current</string>
   <string name="choose_group_person">Choose a group and person</string>
   <string name="balance_is_owed">%1$s is owed</string>
   <string name="balance_owes">%1$s owes</string>
   <string name="balance_settled">%1$s is settled</string>
+  <string name="widget_you_paid">You paid</string>
+  <string name="widget_paid_by">Paid by %1$s</string>
+  <string name="widget_reimbursement">Reimbursement</string>
+  <string name="widget_open_spliit">Open Spliit</string>
+  <string name="widget_view_all">View all</string>
+  <string name="widget_view_all_transactions">View all expenses</string>
 </resources>
