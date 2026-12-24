@@ -47,7 +47,6 @@ import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
-import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.creation.compose.text.RemoteTypeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -328,13 +327,15 @@ internal fun buildBalanceDocument(
 ): WearWidgetDocument {
   val uiState = toBalanceWidgetUiState(context, snapshot)
   val mode = resolveWidgetLayoutMode(params)
+  val isTileCompat = params.containerType == ContainerInfo.CONTAINER_TYPE_TILE_COMPAT
   val density = context.resources.displayMetrics.density
-  return wearDocument(isFullRound = mode == WidgetLayoutMode.FULL_ROUND) {
+  return wearDocument(isSeamlessBlack = mode == WidgetLayoutMode.FULL_ROUND || isTileCompat) {
     val openApp = rememberOpenWearAppAction(requestCode = 1)
     when (mode) {
       WidgetLayoutMode.FULL_ROUND ->
         BalanceFullRoundContent(uiState, params.widthDp, params.heightDp, density, openApp)
-      WidgetLayoutMode.LARGE -> BalanceLargeContent(uiState, openApp)
+      WidgetLayoutMode.LARGE ->
+        BalanceLargeContent(state = uiState, isTileCompat = isTileCompat, openApp = openApp)
       WidgetLayoutMode.SMALL -> BalanceSmallContent(uiState, openApp)
     }
   }
@@ -347,8 +348,9 @@ internal fun buildRecentExpensesDocument(
 ): WearWidgetDocument {
   val uiState = toRecentExpensesWidgetUiState(context, snapshot)
   val mode = resolveWidgetLayoutMode(params)
+  val isTileCompat = params.containerType == ContainerInfo.CONTAINER_TYPE_TILE_COMPAT
   val density = context.resources.displayMetrics.density
-  return wearDocument(isFullRound = mode == WidgetLayoutMode.FULL_ROUND) {
+  return wearDocument(isSeamlessBlack = mode == WidgetLayoutMode.FULL_ROUND || isTileCompat) {
     val openApp = rememberOpenWearAppAction(requestCode = 2)
     when (mode) {
       WidgetLayoutMode.FULL_ROUND ->
@@ -357,7 +359,8 @@ internal fun buildRecentExpensesDocument(
         RecentExpensesLargeContent(
           state = uiState,
           heightDp = params.heightDp,
-          isNarrow = params.widthDp <= 165f,
+          isNarrow = !isTileCompat && params.widthDp <= 165f,
+          isTileCompat = isTileCompat,
           openApp = openApp,
         )
       WidgetLayoutMode.SMALL -> RecentExpensesSmallContent(uiState, openApp)
@@ -366,12 +369,12 @@ internal fun buildRecentExpensesDocument(
 }
 
 private fun wearDocument(
-  isFullRound: Boolean,
+  isSeamlessBlack: Boolean,
   content: @RemoteComposable @Composable () -> Unit,
 ): WearWidgetDocument {
-  val bg = if (isFullRound) WidgetColors.OledBlack else WidgetColors.CardBackground
+  val bg = if (isSeamlessBlack) WidgetColors.OledBlack else WidgetColors.CardBackground
   return WearWidgetDocument(
-    edgeToEdge = isFullRound,
+    edgeToEdge = isSeamlessBlack,
     background = { RemoteBox(RemoteModifier.fillMaxSize().background(bg.rc)) },
     content = content,
   )
@@ -495,41 +498,55 @@ private fun BalanceFullRoundContent(
 
 @RemoteComposable
 @Composable
-private fun BalanceLargeContent(state: BalanceWidgetUiState, openApp: RemoteAction) {
+private fun BalanceLargeContent(
+  state: BalanceWidgetUiState,
+  isTileCompat: Boolean,
+  openApp: RemoteAction,
+) {
   RemoteColumn(
-    modifier = RemoteModifier.fillMaxSize().clickable(openApp),
+    modifier =
+      RemoteModifier.fillMaxSize()
+        .padding(
+          horizontal = (if (isTileCompat) 4f else 0f).rdp,
+          vertical = (if (isTileCompat) 4f else 0f).rdp,
+        )
+        .clickable(openApp),
     horizontalAlignment = RemoteAlignment.CenterHorizontally,
     verticalArrangement = RemoteArrangement.SpaceBetween,
   ) {
     RemoteRow(
       verticalAlignment = RemoteAlignment.CenterVertically,
-      horizontalArrangement = RemoteArrangement.spacedBy(5.rdp),
+      horizontalArrangement = RemoteArrangement.spacedBy(6.rdp),
     ) {
       InitialsBadge(
         initials = state.initials,
         accent = state.tone.accent,
         container = state.tone.badgeContainer,
-        sizeDp = 18f,
-        fontSp = 8f,
+        sizeDp = if (isTileCompat) 22f else 18f,
+        fontSp = if (isTileCompat) 9f else 8f,
       )
       SingleLineText(
         text = state.headerLabel,
         color = WidgetColors.HeaderText,
-        fontSizeSp = 10f,
+        fontSizeSp = if (isTileCompat) 11.5f else 10f,
         fontWeight = RemoteFontWeight.SemiBold,
       )
     }
-    BalanceHeroReadout(state = state, baseAmountSp = 29f, detailSp = 10.5f)
+    BalanceHeroReadout(
+      state = state,
+      baseAmountSp = if (isTileCompat) 34f else 29f,
+      detailSp = if (isTileCompat) 12f else 10.5f,
+    )
     ActionPillButton(
       label = state.actionLabel,
       onClick = openApp,
-      heightDp = 26f,
-      fontSp = 10.5f,
+      heightDp = if (isTileCompat) 34f else 26f,
+      fontSp = if (isTileCompat) 12f else 10.5f,
       leadingIcon = WearWidgetIcons.Handshake,
-      iconSizeDp = 12f,
-      padStartDp = 10f,
-      padEndDp = 12f,
-      spacingDp = 5f,
+      iconSizeDp = if (isTileCompat) 15f else 12f,
+      padStartDp = if (isTileCompat) 14f else 10f,
+      padEndDp = if (isTileCompat) 16f else 12f,
+      spacingDp = if (isTileCompat) 6f else 5f,
     )
   }
 }
@@ -578,30 +595,30 @@ private fun BalanceHeroReadout(
   val amountSp =
     when {
       !state.hasLiveAmount -> baseAmountSp * 0.48f
-      state.amountText.length >= 11 -> baseAmountSp * 0.64f
-      state.amountText.length >= 9 -> baseAmountSp * 0.74f
-      state.amountText.length >= 8 -> baseAmountSp * 0.84f
+      state.amountText.length >= 11 -> baseAmountSp * 0.68f
+      state.amountText.length >= 9 -> baseAmountSp * 0.78f
+      state.amountText.length >= 8 -> baseAmountSp * 0.86f
       else -> baseAmountSp
     }
-  RemoteColumn(horizontalAlignment = RemoteAlignment.CenterHorizontally) {
+  // Rely on RemoteColumn horizontal centering rather than RemoteTextAlign.Center or negative
+  // letterSpacing, which offset and clip wrap-content text on watch Remote Compose players.
+  RemoteColumn(
+    modifier = RemoteModifier.fillMaxWidth(),
+    horizontalAlignment = RemoteAlignment.CenterHorizontally,
+  ) {
     RemoteText(
       text = state.amountText.rs,
       color = state.tone.accent.rc,
       fontSize = amountSp.rsp,
       fontWeight = RemoteFontWeight.Bold,
-      textAlign = RemoteTextAlign.Center,
       overflow = RemoteTextOverflow.Ellipsis,
       maxLines = if (state.hasLiveAmount) 1 else 2,
-      style =
-        if (state.hasLiveAmount) RemoteTextStyle(letterSpacing = (-0.5f).rsp)
-        else RemoteTextStyle.Default,
     )
     SingleLineText(
       text = state.detailText,
       color = if (state.isStale) WidgetColors.Amber else WidgetColors.TextSecondary,
       fontSizeSp = detailSp,
-      textAlign = RemoteTextAlign.Center,
-      modifier = RemoteModifier.padding(top = 1.rdp),
+      modifier = RemoteModifier.padding(top = 2.rdp),
     )
   }
 }
@@ -699,6 +716,7 @@ private fun RecentExpensesLargeContent(
   state: RecentExpensesWidgetUiState,
   heightDp: Float,
   isNarrow: Boolean,
+  isTileCompat: Boolean,
   openApp: RemoteAction,
 ) {
   val isExtraTall = heightDp >= 132f
@@ -706,34 +724,46 @@ private fun RecentExpensesLargeContent(
   val eyebrow = state.groupName.ifBlank { state.headerLabel }.uppercase()
   val rowHeight =
     when {
+      isTileCompat && isExtraTall -> 48f
+      isTileCompat -> 44f
       isExtraTall -> 46f
       isTall -> 42f
       else -> 38f
     }
 
   RemoteColumn(
-    modifier = RemoteModifier.fillMaxSize().clickable(openApp),
+    modifier =
+      RemoteModifier.fillMaxSize()
+        .padding(
+          horizontal = (if (isTileCompat) 2f else 0f).rdp,
+          vertical = (if (isTileCompat) 2f else 0f).rdp,
+        )
+        .clickable(openApp),
     horizontalAlignment = RemoteAlignment.CenterHorizontally,
     verticalArrangement = RemoteArrangement.SpaceBetween,
   ) {
-    RemoteRow(
-      modifier = RemoteModifier.fillMaxWidth().padding(horizontal = 4.rdp),
-      verticalAlignment = RemoteAlignment.CenterVertically,
-      horizontalArrangement = RemoteArrangement.SpaceBetween,
-    ) {
-      SingleLineText(
-        text = eyebrow,
-        color = WidgetColors.Mint,
-        fontSizeSp = 9.5f,
-        fontWeight = RemoteFontWeight.SemiBold,
-      )
-      if (state.staleBanner != null) {
-        RemoteBox(
-          modifier =
-            RemoteModifier.size(6.rdp)
-              .clip(RemoteCircleShape)
-              .background(WidgetColors.Amber.rc, RemoteCircleShape)
+    // Tile-compat hosts already draw the app icon + "Recent expenses" header above our container,
+    // so skip the internal eyebrow there and fill the space with full-width rows + bottom CTA.
+    if (!isTileCompat) {
+      RemoteRow(
+        modifier = RemoteModifier.fillMaxWidth().padding(horizontal = 4.rdp),
+        verticalAlignment = RemoteAlignment.CenterVertically,
+        horizontalArrangement = RemoteArrangement.SpaceBetween,
+      ) {
+        SingleLineText(
+          text = eyebrow,
+          color = WidgetColors.Mint,
+          fontSizeSp = 9.5f,
+          fontWeight = RemoteFontWeight.SemiBold,
         )
+        if (state.staleBanner != null) {
+          RemoteBox(
+            modifier =
+              RemoteModifier.size(6.rdp)
+                .clip(RemoteCircleShape)
+                .background(WidgetColors.Amber.rc, RemoteCircleShape)
+          )
+        }
       }
     }
 
@@ -741,30 +771,84 @@ private fun RecentExpensesLargeContent(
       EmptyExpensesBlock(
         groupName = state.groupName,
         message = state.statusMessage.orEmpty(),
-        centered = false,
+        centered = isTileCompat,
         modifier = RemoteModifier.fillMaxWidth().padding(horizontal = 4.rdp),
       )
-      RemoteBox(modifier = RemoteModifier.size(4.rdp))
+      if (isTileCompat) {
+        ActionPillButton(
+          label = state.fullActionLabel,
+          onClick = openApp,
+          heightDp = 32f,
+          fontSp = 11f,
+          trailingIcon = WearWidgetIcons.ArrowForward,
+          iconSizeDp = 13f,
+          padStartDp = 14f,
+          padEndDp = 12f,
+          spacingDp = 6f,
+        )
+      } else {
+        RemoteBox(modifier = RemoteModifier.size(4.rdp))
+      }
     } else {
       RemoteColumn(
         modifier = RemoteModifier.fillMaxWidth(),
         verticalArrangement = RemoteArrangement.spacedBy((if (isTall) 6f else 5f).rdp),
       ) {
         state.rows.take(2).forEach { row ->
-          val baseAmountSp = if (isNarrow) 10.2f else 11f
-          val fittedAmountSp = if (row.amountText.length >= 8) baseAmountSp - 0.8f else baseAmountSp
+          val baseAmountSp =
+            when {
+              isTileCompat -> 11.2f
+              isNarrow -> 10.2f
+              else -> 11f
+            }
+          val fittedAmountSp = if (row.amountText.length >= 8) baseAmountSp - 0.7f else baseAmountSp
           ExpensePillRow(
             row = row,
             onClick = openApp,
             rowHeightDp = rowHeight,
-            badgeSizeDp = if (isNarrow) 24f else if (isExtraTall) 30f else if (isTall) 28f else 26f,
-            iconSizeDp = if (isNarrow) 12.5f else if (isExtraTall) 15f else 14f,
-            titleSp = if (isNarrow) 10.5f else 11.5f,
-            subtitleSp = if (isNarrow) 9f else 9.5f,
+            badgeSizeDp =
+              when {
+                isTileCompat -> 26f
+                isNarrow -> 24f
+                isExtraTall -> 30f
+                isTall -> 28f
+                else -> 26f
+              },
+            iconSizeDp =
+              when {
+                isTileCompat -> 14f
+                isNarrow -> 12.5f
+                isExtraTall -> 15f
+                else -> 14f
+              },
+            titleSp = if (isTileCompat) 11.8f else if (isNarrow) 10.5f else 11.5f,
+            subtitleSp = if (isTileCompat) 9.8f else if (isNarrow) 9f else 9.5f,
             amountSp = fittedAmountSp,
             padStartDp = if (isNarrow) 5f else 6f,
-            padEndDp = if (isNarrow) 8f else 11f,
-            gapDp = if (isNarrow) 5f else 7f,
+            padEndDp = if (isNarrow) 8f else 10f,
+            gapDp = if (isNarrow) 5f else 6f,
+          )
+        }
+      }
+      if (isTileCompat) {
+        if (state.staleBanner != null) {
+          SingleLineText(
+            text = state.staleBanner,
+            color = WidgetColors.Amber,
+            fontSizeSp = 9.5f,
+            fontWeight = RemoteFontWeight.Medium,
+          )
+        } else {
+          ActionPillButton(
+            label = state.fullActionLabel,
+            onClick = openApp,
+            heightDp = if (isExtraTall) 32f else 28f,
+            fontSp = 11f,
+            trailingIcon = WearWidgetIcons.ArrowForward,
+            iconSizeDp = 13f,
+            padStartDp = 14f,
+            padEndDp = 12f,
+            spacingDp = 6f,
           )
         }
       }
@@ -1242,13 +1326,55 @@ private fun BalancePickerPreview(
 @Composable
 private fun BalanceFullRoundPreview() = BalancePreview(Preview45mmRoundParams)
 
+private val PreviewRealWatchSnapshot =
+  WearSnapshot(
+    instance = "https://spliit.app",
+    groupId = "trip-1",
+    groupName = "SIN & BKK Trip",
+    currencyCode = "INR",
+    currencySymbol = "₹",
+    participantId = "p1",
+    participantName = "Harsh",
+    participantBalance = -5689281L,
+    recentExpenses =
+      listOf(
+        RecentExpense(
+          id = "e1",
+          title = "Taco Bell Samyan Mitrtown",
+          amount = 237809L,
+          expenseDate = "2026-12-24",
+          createdAt = "2026-12-24T12:00:00Z",
+          payer = "Akhil",
+          isReimbursement = false,
+        ),
+        RecentExpense(
+          id = "e2",
+          title = "Grab",
+          amount = 21615L,
+          expenseDate = "2026-12-24",
+          createdAt = "2026-12-24T10:00:00Z",
+          payer = "Harsh",
+          isReimbursement = false,
+        ),
+      ),
+    updatedAt = 1L,
+    isFresh = true,
+  )
+
 @Preview(
   name = "Balance • tile compat",
   device = "spec:width=227dp,height=227dp,dpi=320",
   backgroundColor = 0xFF000000,
 )
 @Composable
-private fun BalanceTileCompatPreview() = BalancePreview(PreviewTileCompatParams)
+private fun BalanceTileCompatPreview() {
+  val context = LocalContext.current
+  val doc =
+    remember(context) {
+      buildBalanceDocument(context, PreviewTileCompatParams, PreviewRealWatchSnapshot)
+    }
+  WearWidgetPreview(document = doc, params = PreviewTileCompatParams)
+}
 
 @Preview(
   name = "Recent expenses • tile compat",
@@ -1256,4 +1382,11 @@ private fun BalanceTileCompatPreview() = BalancePreview(PreviewTileCompatParams)
   backgroundColor = 0xFF000000,
 )
 @Composable
-private fun RecentExpensesTileCompatPreview() = RecentExpensesPreview(PreviewTileCompatParams)
+private fun RecentExpensesTileCompatPreview() {
+  val context = LocalContext.current
+  val doc =
+    remember(context) {
+      buildRecentExpensesDocument(context, PreviewTileCompatParams, PreviewRealWatchSnapshot)
+    }
+  WearWidgetPreview(document = doc, params = PreviewTileCompatParams)
+}
