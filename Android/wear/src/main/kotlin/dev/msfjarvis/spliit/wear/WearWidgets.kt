@@ -87,7 +87,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private object WidgetColors {
+internal object WidgetColors {
   val OledBlack = Color(0xFF000000)
   val CardBackground = Color(0xFF14181B)
   val Surface = Color(0xFF262B30)
@@ -198,6 +198,7 @@ internal fun toBalanceWidgetUiState(context: Context, state: WearSnapshot): Bala
   val detailText =
     when {
       !state.isFresh && state.error != null -> context.getString(R.string.sync_issue_short)
+      state.groupId.isBlank() -> context.getString(R.string.choose_group_person)
       !state.isFresh -> context.getString(R.string.saved_data_out_of_date)
       balance == null -> context.getString(R.string.choose_group_person)
       balance > 0L -> context.getString(R.string.balance_is_owed, state.participantName)
@@ -278,6 +279,7 @@ internal object WearWidgetUpdater {
     updateMutex.withLock {
       updateSafely(recentExpensesWidget, appContext, "RecentExpensesWidget")
       updateSafely(participantBalanceWidget, appContext, "ParticipantBalanceWidget")
+      WearTileUpdater.requestAll(appContext)
     }
   }
 
@@ -1197,7 +1199,7 @@ private fun CurvedHeaderCanvas(
 
 // --- Previews ---
 
-private val PreviewSampleSnapshot =
+internal val PreviewSampleSnapshot =
   WearSnapshot(
     instance = "https://spliit.app",
     groupId = "preview-group",
@@ -1326,7 +1328,7 @@ private fun BalancePickerPreview(
 @Composable
 private fun BalanceFullRoundPreview() = BalancePreview(Preview45mmRoundParams)
 
-private val PreviewRealWatchSnapshot =
+internal val PreviewRealWatchSnapshot =
   WearSnapshot(
     instance = "https://spliit.app",
     groupId = "trip-1",

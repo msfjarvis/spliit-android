@@ -1,0 +1,18 @@
+<!--
+ ~ Copyright © Harsh Shandilya.
+ ~ Use of this source code is governed by an MIT-style
+ ~ license that can be found in the LICENSE file or at
+ ~ https://opensource.org/licenses/MIT.
+ -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp"
+  android:height="24dp"
+  android:viewportWidth="24"
+  android:viewportHeight="24">
+  <path
+    android:pathData="M6,3.5 L18,3.5 L18,20.5 L15.5,18.5 L13.5,20.5 L12,18.5 L10.5,20.5 L8.5,18.5 L6,20.5 Z M9,8.5 L15,8.5 M9,12.5 L13.5,12.5"
+    android:strokeColor="#FFFFFFFF"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:strokeWidth="1.9" />
+</vector>

@@ -5,6 +5,7 @@
  ~ https://opensource.org/licenses/MIT.
  -->
 <wearwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  group="dev.msfjarvis.spliit.wear.ParticipantBalanceTileService"
   label="@string/widget_balance"
   description="@string/widget_balance_description"
   preferredType="LARGE">

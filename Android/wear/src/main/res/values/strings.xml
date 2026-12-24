@@ -45,6 +45,7 @@
   <string name="widget_reimbursement">Reimbursement</string>
   <string name="widget_open_spliit">Open Spliit</string>
   <string name="widget_view_all_transactions">View all expenses</string>
+  <string name="tile_view_all">View all</string>
   <string name="wear_groups_header">Groups</string>
   <string name="wear_active_group">Active</string>
   <string name="wear_back_to_groups">Back</string>

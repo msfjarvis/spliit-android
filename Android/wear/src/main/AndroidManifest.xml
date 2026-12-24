@@ -29,14 +29,10 @@
       android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
       <intent-filter>
         <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
-        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
       </intent-filter>
       <meta-data
         android:name="androidx.glance.wear.widget.provider"
         android:resource="@xml/recent_expenses_widget_info" />
-      <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/recent_expenses_tile_preview" />
-      <meta-data android:name="tiles_schema_major_version" android:value="1" />
-      <meta-data android:name="tiles_schema_minor_version" android:value="600" />
     </service>
     <service
       android:name=".ParticipantBalanceWidgetService"
@@ -45,14 +41,32 @@
       android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
       <intent-filter>
         <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
-        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
       </intent-filter>
       <meta-data
         android:name="androidx.glance.wear.widget.provider"
         android:resource="@xml/participant_balance_widget_info" />
+    </service>
+    <service
+      android:name=".RecentExpensesTileService"
+      android:label="@string/widget_recent_expenses"
+      android:description="@string/widget_recent_expenses_description"
+      android:exported="true"
+      android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+      <intent-filter>
+        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+      </intent-filter>
+      <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/recent_expenses_tile_preview" />
+    </service>
+    <service
+      android:name=".ParticipantBalanceTileService"
+      android:label="@string/widget_balance"
+      android:description="@string/widget_balance_description"
+      android:exported="true"
+      android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+      <intent-filter>
+        <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+      </intent-filter>
       <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/balance_tile_preview" />
-      <meta-data android:name="tiles_schema_major_version" android:value="1" />
-      <meta-data android:name="tiles_schema_minor_version" android:value="600" />
     </service>
   </application>
 </manifest>

@@ -171,8 +171,7 @@ internal class WearRepository(private val context: Context) {
       p[IS_FRESH] = false
       p.remove(ERROR)
     }
-    RecentExpensesWidget().triggerUpdateAll(context)
-    ParticipantBalanceWidget().triggerUpdateAll(context)
+    WearWidgetUpdater.refreshAll(context)
     WidgetRefresh.schedule(context)
   }
 
