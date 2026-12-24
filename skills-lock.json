@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "camerax": {
+      "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+      "computedHash": "287fb330c1c5997da46df71ea6a0a6813be8a7a860eb5498ce483b4bf151a71f",
+      "skillPath": "camera/camerax/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "glance-appwidget-updates-and-memory": {
+      "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+      "computedHash": "99fdaba3cd89939c60fa143d9489fd84a7d6d16d08aa0692a2b590afeb2ffec8",
+      "skillPath": "system/glance-appwidget-updates-and-memory/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "glance-canonical-layouts": {
+      "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+      "computedHash": "993df5ef460d38c0e59569fe7268e425111a6b30b0f80739976894eef1c96bb1",
+      "skillPath": "system/glance-canonical-layouts/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "wear-compose-m3": {
+      "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+      "computedHash": "43b555f38884fd32435b3d23fa7efb18e49ee06c372624d47c3735ab330764e3",
+      "skillPath": "wear/wear-compose-m3/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "wear-widgets": {
+      "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+      "computedHash": "a189913f9078ec07f4dfd941e44d96c09385e1f13e2ed8cbf35c26668acc6c6f",
+      "skillPath": "wear/wear-widgets/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
