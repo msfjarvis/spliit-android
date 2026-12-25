@@ -32,42 +32,26 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
-  //noinspection UseTomlInstead
-  implementation("com.google.android.gms:play-services-wearable:19.0.0")
-  //noinspection UseTomlInstead
-  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+  implementation(libs.play.services.wearable)
+  implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.serialization.json)
-  //noinspection UseTomlInstead
-  implementation("androidx.work:work-runtime-ktx:${libs.versions.workmanager.get()}")
-  implementation("androidx.wear.compose:compose-material3:1.8.0-beta01")
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.androidx.wear.compose.material3)
   testImplementation(libs.junit.jupiter.api)
   testRuntimeOnly(libs.junit.jupiter.engine)
   testRuntimeOnly(libs.junit.platform.launcher)
-  //noinspection UseTomlInstead
-  implementation("androidx.glance.wear:wear:1.0.0-alpha25")
-  //noinspection UseTomlInstead
-  implementation("androidx.glance.wear:wear-core:1.0.0-alpha25")
-  //noinspection UseTomlInstead
-  implementation("androidx.glance.wear:wear-tooling-preview:1.0.0-alpha25")
-  //noinspection UseTomlInstead
-  implementation("androidx.compose.remote:remote-creation-compose:1.0.0-alpha26")
-  //noinspection UseTomlInstead
-  implementation("androidx.compose.remote:remote-creation:1.0.0-alpha26")
-  //noinspection UseTomlInstead
-  implementation("androidx.compose.remote:remote-core:1.0.0-alpha26")
-  //noinspection UseTomlInstead
-  implementation("androidx.compose.remote:remote-tooling-preview:1.0.0-alpha26")
-  //noinspection UseTomlInstead
-  implementation("androidx.wear.compose.remote:remote-material3:1.0.0-alpha18")
-  //noinspection UseTomlInstead
-  implementation("androidx.wear.tiles:tiles:1.6.2")
-  //noinspection UseTomlInstead
-  implementation("androidx.wear.tiles:tiles-tooling-preview:1.6.2")
-  //noinspection UseTomlInstead
-  implementation("androidx.wear.protolayout:protolayout:1.4.2")
-  //noinspection UseTomlInstead
-  implementation("androidx.wear.protolayout:protolayout-material3:1.4.2")
-  //noinspection UseTomlInstead
-  implementation("androidx.wear.protolayout:protolayout-expression:1.4.2")
+  implementation(libs.androidx.glance.wear)
+  implementation(libs.androidx.glance.wear.core)
+  implementation(libs.androidx.glance.wear.tooling.preview)
+  implementation(libs.androidx.compose.remote.creation.compose)
+  implementation(libs.androidx.compose.remote.creation)
+  implementation(libs.androidx.compose.remote.core)
+  implementation(libs.androidx.compose.remote.tooling.preview)
+  implementation(libs.androidx.wear.compose.remote.material3)
+  implementation(libs.androidx.wear.tiles)
+  implementation(libs.androidx.wear.tiles.tooling.preview)
+  implementation(libs.androidx.wear.protolayout)
+  implementation(libs.androidx.wear.protolayout.material3)
+  implementation(libs.androidx.wear.protolayout.expression)
 }

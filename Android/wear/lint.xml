@@ -2,5 +2,4 @@
 <lint>
   <!-- Glance Wear widget picker containers require the specified PNG previews. -->
   <issue id="ConvertToWebp" severity="ignore" />
-  <issue id="UseTomlInstead" severity="ignore" />
 </lint>

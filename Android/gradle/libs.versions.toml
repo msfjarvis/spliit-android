@@ -10,6 +10,7 @@ compose-animation = "1.13.1"
 compose-foundation = "1.13.1"
 compose-icons = "1.7.8"
 compose-material3 = "1.5.0"
+compose-remote = "1.0.0-alpha26"
 compose-runtime = "1.13.1"
 benchmark = "1.5.0-rc02"
 camera = "1.4.2"
@@ -18,6 +19,7 @@ coroutines = "1.11.0"
 datastore = "1.2.1"
 eithernet = "2.0.0"
 glance = "1.2.0"
+glance-wear = "1.0.0-alpha25"
 haze = "1.7.3"
 junit = "6.1.3"
 konvert = "4.5.1"
@@ -36,6 +38,8 @@ serialization = "1.13.0"
 sqldelight = "2.3.2"
 sqlite = "2.7.0"
 tracing-perfetto = "1.0.1"
+wear-protolayout = "1.4.2"
+wear-tiles = "1.6.2"
 workmanager = "2.11.2"
 playServicesWearable = "19.0.0"
 kotlinxCoroutinesPlayServices = "1.10.2"
@@ -57,12 +61,19 @@ androidx-compose-glance = { module = "androidx.glance:glance-appwidget", version
 androidx-compose-glance-core = { module = "androidx.glance:glance", version.ref = "glance" }
 androidx-compose-glance-m3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 androidx-compose-glance-preview = { module = "androidx.glance:glance-preview", version.ref = "glance" }
+androidx-glance-wear = { module = "androidx.glance.wear:wear", version.ref = "glance-wear" }
+androidx-glance-wear-core = { module = "androidx.glance.wear:wear-core", version.ref = "glance-wear" }
+androidx-glance-wear-tooling-preview = { module = "androidx.glance.wear:wear-tooling-preview", version.ref = "glance-wear" }
 androidx-compose-material-icons-core = { module = "androidx.compose.material:material-icons-core", version.ref = "compose-icons" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "compose-icons" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "compose-material3" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "navigation3-material" }
 androidx-compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout", version.ref = "navigation3-material" }
 androidx-compose-material3-window-size = { module = "androidx.compose.material3:material3-window-size-class", version.ref = "compose-material3" }
+androidx-compose-remote-core = { module = "androidx.compose.remote:remote-core", version.ref = "compose-remote" }
+androidx-compose-remote-creation = { module = "androidx.compose.remote:remote-creation", version.ref = "compose-remote" }
+androidx-compose-remote-creation-compose = { module = "androidx.compose.remote:remote-creation-compose", version.ref = "compose-remote" }
+androidx-compose-remote-tooling-preview = { module = "androidx.compose.remote:remote-tooling-preview", version.ref = "compose-remote" }
 androidx-compose-runtime = { module = "androidx.compose.runtime:runtime", version.ref = "compose-runtime" }
 androidx-compose-runtime-annotation = { module = "androidx.compose.runtime:runtime-annotation", version.ref = "compose-runtime" }
 androidx-compose-runtime-saveable = { module = "androidx.compose.runtime:runtime-saveable", version.ref = "runtimeSaveable" }
@@ -97,6 +108,14 @@ androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-te
 androidx-test-rules = { module = "androidx.test:rules", version.ref = "androidx-test" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test" }
 androidx-test-uiautomator = "androidx.test.uiautomator:uiautomator:2.4.1"
+androidx-wear-compose-material3 = "androidx.wear.compose:compose-material3:1.8.0-beta01"
+androidx-wear-compose-remote-material3 = "androidx.wear.compose.remote:remote-material3:1.0.0-alpha18"
+androidx-wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.ref = "wear-protolayout" }
+androidx-wear-protolayout-expression = { module = "androidx.wear.protolayout:protolayout-expression", version.ref = "wear-protolayout" }
+androidx-wear-protolayout-material3 = { module = "androidx.wear.protolayout:protolayout-material3", version.ref = "wear-protolayout" }
+androidx-wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "wear-tiles" }
+androidx-wear-tiles-tooling-preview = { module = "androidx.wear.tiles:tiles-tooling-preview", version.ref = "wear-tiles" }
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workmanager" }
 build-agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 build-cachefix = "org.gradle.android.cache-fix:org.gradle.android.cache-fix.gradle.plugin:3.0.3"
 build-kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

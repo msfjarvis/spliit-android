@@ -31,7 +31,7 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.datastore.preferences)
-  implementation("androidx.work:work-runtime-ktx:${libs.versions.workmanager.get()}")
+  implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.play.services.wearable)
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.androidx.lifecycle.compose)
